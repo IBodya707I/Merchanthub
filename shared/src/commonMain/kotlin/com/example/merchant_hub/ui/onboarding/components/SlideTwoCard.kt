@@ -172,7 +172,9 @@ fun SlideTwoCard(
                                     text = stringResource(Res.string.slide2_pending_status),
                                     color = AppTheme.colors.badgeWarningText,
                                     fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    softWrap = false
                                 )
                             }
 
@@ -194,7 +196,9 @@ fun SlideTwoCard(
                                     text = stringResource(Res.string.slide2_confirmed_status),
                                     color = AppTheme.colors.badgeBrandText,
                                     fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    softWrap = false
                                 )
                             }
                         }
@@ -262,8 +266,10 @@ fun SlideTwoCard(
                                 Text(
                                     text = stringResource(Res.string.slide2_step_placed),
                                     color = MaterialTheme.colorScheme.onSurface,
-                                    fontSize = 10.sp,
+                                    fontSize = 9.sp,
                                     fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    softWrap = false,
                                     textAlign = TextAlign.Center
                                 )
                                 Text(
@@ -298,8 +304,10 @@ fun SlideTwoCard(
                                 Text(
                                     text = stringResource(Res.string.slide2_step_confirmed),
                                     color = AppTheme.colors.badgeBrandText,
-                                    fontSize = 10.sp,
+                                    fontSize = 9.sp,
                                     fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    softWrap = false,
                                     textAlign = TextAlign.Center
                                 )
                                 Text(
@@ -333,8 +341,10 @@ fun SlideTwoCard(
                                 Text(
                                     text = stringResource(Res.string.slide2_step_packed),
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    fontSize = 10.sp,
+                                    fontSize = 9.sp,
                                     fontWeight = FontWeight.Medium,
+                                    maxLines = 1,
+                                    softWrap = false,
                                     textAlign = TextAlign.Center
                                 )
                                 Text(
@@ -367,8 +377,10 @@ fun SlideTwoCard(
                                 Text(
                                     text = stringResource(Res.string.slide2_step_shipped),
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    fontSize = 10.sp,
+                                    fontSize = 9.sp,
                                     fontWeight = FontWeight.Medium,
+                                    maxLines = 1,
+                                    softWrap = false,
                                     textAlign = TextAlign.Center
                                 )
                                 Text(
@@ -433,7 +445,10 @@ fun SlideTwoCard(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
+                            Row(
+                                modifier = Modifier.weight(1f, fill = false),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
                                 Box(
                                     modifier = Modifier
                                         .size(32.dp)
@@ -450,12 +465,16 @@ fun SlideTwoCard(
                                         text = "Studio Headphones",
                                         color = MaterialTheme.colorScheme.onSurface,
                                         fontSize = 12.sp,
-                                        fontWeight = FontWeight.Bold
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        softWrap = false
                                     )
                                     Text(
                                         text = stringResource(Res.string.slide2_space_gray_qty),
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        fontSize = 10.sp
+                                        fontSize = 10.sp,
+                                        maxLines = 1,
+                                        softWrap = false
                                     )
                                 }
                             }
@@ -465,7 +484,10 @@ fun SlideTwoCard(
                                 style = AppTheme.typography.codeMedium,
                                 color = MaterialTheme.colorScheme.onSurface,
                                 fontSize = 13.sp,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                softWrap = false,
+                                modifier = Modifier.padding(start = 6.dp)
                             )
                         }
                     }

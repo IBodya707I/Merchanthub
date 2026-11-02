@@ -270,14 +270,18 @@ fun SlideThreeCard(
                                     Text(
                                         text = stringResource(Res.string.slide3_cost_price_label),
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        fontSize = 10.sp
+                                        fontSize = 10.sp,
+                                        maxLines = 1,
+                                        softWrap = false
                                     )
                                     Text(
                                         text = "₴ 1,859.00",
                                         style = AppTheme.typography.codeMedium,
                                         color = MaterialTheme.colorScheme.onSurface,
                                         fontSize = 10.sp,
-                                        fontWeight = FontWeight.Bold
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        softWrap = false
                                     )
                                 }
 
@@ -285,7 +289,9 @@ fun SlideThreeCard(
                                     text = "15.10.2026 13:39",
                                     style = AppTheme.typography.labelBadge,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    fontSize = 9.sp
+                                    fontSize = 9.sp,
+                                    maxLines = 1,
+                                    softWrap = false
                                 )
                             }
 

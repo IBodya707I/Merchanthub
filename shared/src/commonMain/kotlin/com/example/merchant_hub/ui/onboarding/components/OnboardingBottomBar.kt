@@ -37,39 +37,43 @@ fun OnboardingBottomBar(
     backButtonText: String,
     onNextClick: () -> Unit,
     onBackClick: () -> Unit,
+    isWide: Boolean = false,
     modifier: Modifier = Modifier
 ) {
+    val alignment = if (isWide) Alignment.Start else Alignment.CenterHorizontally
+    val textAlign = if (isWide) TextAlign.Start else TextAlign.Center
+
     Column(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 4.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
+        horizontalAlignment = alignment
     ) {
         Text(
             text = title,
             style = MaterialTheme.typography.headlineLarge,
             color = MaterialTheme.colorScheme.onBackground,
-            fontSize = 24.sp,
+            fontSize = if (isWide) 32.sp else 24.sp,
             fontWeight = FontWeight.ExtraBold,
-            textAlign = TextAlign.Center,
+            textAlign = textAlign,
             letterSpacing = (-0.5).sp,
-            lineHeight = 30.sp
+            lineHeight = if (isWide) 38.sp else 30.sp
         )
 
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(12.dp))
 
         Text(
             text = description,
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            fontSize = 14.sp,
+            fontSize = if (isWide) 16.sp else 14.sp,
             fontWeight = FontWeight.Normal,
-            textAlign = TextAlign.Center,
-            lineHeight = 20.sp,
-            modifier = Modifier.padding(horizontal = 12.dp)
+            textAlign = textAlign,
+            lineHeight = if (isWide) 24.sp else 20.sp,
+            modifier = if (isWide) Modifier else Modifier.padding(horizontal = 12.dp)
         )
 
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(18.dp))
 
         Row(
             horizontalArrangement = Arrangement.spacedBy(7.dp),
@@ -90,12 +94,12 @@ fun OnboardingBottomBar(
             }
         }
 
-        Spacer(modifier = Modifier.height(14.dp))
+        Spacer(modifier = Modifier.height(24.dp))
 
         Button(
             onClick = onNextClick,
             modifier = Modifier
-                .fillMaxWidth()
+                .then(if (isWide) Modifier.widthIn(max = 280.dp).fillMaxWidth() else Modifier.fillMaxWidth())
                 .height(50.dp)
                 .shadow(
                     elevation = 8.dp,

@@ -338,30 +338,38 @@ fun SlideFourCard(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column {
+                        Column(modifier = Modifier.weight(1f, fill = false)) {
                             Text(
                                 text = stringResource(Res.string.slide4_recent_order),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                fontSize = 9.sp
+                                fontSize = 9.sp,
+                                maxLines = 1,
+                                softWrap = false
                             )
                             Text(
                                 text = "#ORD-2026-849",
                                 style = AppTheme.typography.codeMedium,
                                 color = MaterialTheme.colorScheme.onSurface,
                                 fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                softWrap = false
                             )
                         }
 
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
                             Text(
                                 text = "₴ 22,499.00",
                                 style = AppTheme.typography.codeMedium,
                                 color = MaterialTheme.colorScheme.onSurface,
                                 fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                softWrap = false
                             )
-                            Spacer(modifier = Modifier.width(6.dp))
                             Box(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(4.dp))
@@ -373,7 +381,9 @@ fun SlideFourCard(
                                     text = stringResource(Res.string.slide4_confirmed_badge),
                                     color = AppTheme.colors.badgeSuccessText,
                                     fontSize = 8.sp,
-                                    fontWeight = FontWeight.Bold
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    softWrap = false
                                 )
                             }
                         }
@@ -414,6 +424,7 @@ fun SlideFourCard(
                             )
                         }
                     }
+                    Spacer(modifier = Modifier.height(18.dp))
                 }
             }
         }

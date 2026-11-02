@@ -31,7 +31,7 @@ fun OnboardingTopBar(
     onLanguageChange: (AppLanguage) -> Unit,
     onSkipClick: () -> Unit,
     selectedLanguage: AppLanguage = LocalAppLanguage.current,
-    isDarkMode: Boolean = false,
+    isDarkMode: Boolean = AppTheme.colors.isDark,
     onToggleDarkMode: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {

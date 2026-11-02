@@ -10,6 +10,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -17,19 +18,23 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.merchant_hub.core.settings.AppSettings
 import com.example.merchant_hub.ui.theme.AppTheme
 import merchanthub.shared.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.viewmodel.koinViewModel
 
 @Composable
 fun MerchantHomeScreen(
-    appSettings: AppSettings,
     isDarkMode: Boolean,
     onToggleDarkMode: (Boolean) -> Unit,
     onResetOnboarding: () -> Unit,
+    viewModel: HomeViewModel = koinViewModel(),
     modifier: Modifier = Modifier
 ) {
+    LaunchedEffect(Unit) {
+        viewModel.checkOnboardingStatus()
+    }
+
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -77,7 +82,10 @@ fun MerchantHomeScreen(
             Spacer(modifier = Modifier.height(32.dp))
 
             Button(
-                onClick = onResetOnboarding,
+                onClick = {
+                    viewModel.resetOnboarding()
+                    onResetOnboarding()
+                },
                 shape = RoundedCornerShape(14.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = AppTheme.colors.primaryButton,
