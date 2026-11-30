@@ -11,6 +11,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -45,6 +46,8 @@ import com.example.merchant_hub.ui.onboarding.components.IconShoppingBag
 import com.example.merchant_hub.ui.onboarding.components.IconTrendingUp
 import com.example.merchant_hub.ui.onboarding.components.PulsingStatusDot
 import com.example.merchant_hub.ui.theme.*
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import org.koin.compose.koinInject
 
 @Composable
@@ -60,10 +63,16 @@ fun DashboardScreen(
     val isUk = LocalAppLanguage.current == AppLanguage.UA
     var summary by remember { mutableStateOf<DashboardSummary?>(null) }
     var recentOrders by remember { mutableStateOf<List<OrderItem>>(emptyList()) }
+    var isLoading by remember { mutableStateOf(true) }
 
     LaunchedEffect(Unit) {
-        repository.getDashboardSummary().onSuccess { summary = it }
-        repository.getOrdersPage(page = 1, size = 4).onSuccess { recentOrders = it.items }
+        coroutineScope {
+            val summaryDeferred = async { repository.getDashboardSummary() }
+            val ordersDeferred = async { repository.getOrdersPage(page = 1, size = 4) }
+            summaryDeferred.await().onSuccess { summary = it }
+            ordersDeferred.await().onSuccess { recentOrders = it.items }
+        }
+        isLoading = false
     }
 
     val windowSizeClass = currentWindowAdaptiveInfo().windowSizeClass
@@ -87,7 +96,19 @@ fun DashboardScreen(
         )
 
         val currentSummary = summary
-        if (currentSummary != null) {
+        if (currentSummary == null && isLoading) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 80.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                CircularProgressIndicator(
+                    color = AppTheme.colors.primaryButton,
+                    strokeWidth = 3.dp
+                )
+            }
+        } else if (currentSummary != null) {
             if (isWide) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),

@@ -5,6 +5,8 @@ import com.example.merchant_hub.data.remote.LiveMerchantApiService
 import com.example.merchant_hub.data.remote.dto.*
 import com.example.merchant_hub.domain.model.*
 import com.example.merchant_hub.domain.repository.MerchantRepository
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlin.math.roundToInt
 
 class MerchantRepositoryImpl(
@@ -17,79 +19,98 @@ class MerchantRepositoryImpl(
 
     override suspend fun getDashboardSummary(): Result<DashboardSummary> {
         return runCatching {
-            val orders = apiService.getAllOrders(storeId)
-            val storeName = apiService.getStoreName(storeId) ?: "Kyiv Flagship Store"
-            val totalRevenue = orders.filter { !it.status.equals("Cancelled", ignoreCase = true) }
-                .sumOf { it.totalAmount }
-            val activeCount = orders.size
-            val avgCheck = if (activeCount > 0) totalRevenue / activeCount else 0.0
-            val pendingCount = orders.count { it.status.equals("Submitted", ignoreCase = true) }
-            val completedCount = orders.count {
-                it.status.equals("Paid", ignoreCase = true) || it.status.equals("Shipped", ignoreCase = true)
-            }
-            val completedPct = if (activeCount > 0) ((completedCount * 100.0) / activeCount).roundToInt() else 100
-            val plan = maxOf(totalRevenue * 1.15, 25000.0)
-            val planPct = (totalRevenue / plan).toFloat().coerceIn(0.05f, 1f)
+            coroutineScope {
+                val pagedDeferred = async {
+                    apiService.getOrdersPaged(
+                        storeId = storeId,
+                        page = 1,
+                        pageSize = 100,
+                        hydrateDetails = false
+                    )
+                }
+                val storeNameDeferred = async { apiService.getStoreName(storeId) }
 
-            val courierInfo = when (pendingCount) {
-                0 -> "Усі замовлення підтверджено"
-                1 -> "1 замовлення очікує підтвердження"
-                in 2..4 -> "$pendingCount замовлення очікують підтвердження"
-                else -> "$pendingCount замовлень очікують підтвердження"
-            }
+                val paged = pagedDeferred.await()
+                val orders = paged.items
+                val storeName = storeNameDeferred.await() ?: "Kyiv Flagship Store"
+                val totalRevenue = orders.filter { !it.status.equals("Cancelled", ignoreCase = true) }
+                    .sumOf { it.totalAmount }
+                val activeCount = maxOf(paged.totalCount, orders.size)
+                val avgCheck = if (orders.isNotEmpty()) totalRevenue / orders.size else 0.0
+                val pendingCount = orders.count { it.status.equals("Submitted", ignoreCase = true) }
+                val completedCount = orders.count {
+                    it.status.equals("Paid", ignoreCase = true) || it.status.equals("Shipped", ignoreCase = true)
+                }
+                val completedPct = if (orders.isNotEmpty()) ((completedCount * 100.0) / orders.size).roundToInt() else 100
+                val plan = maxOf(totalRevenue * 1.15, 25000.0)
+                val planPct = (totalRevenue / plan).toFloat().coerceIn(0.05f, 1f)
 
-            DashboardSummary(
-                storeName = storeName,
-                dateLabel = "Live • Store",
-                updatedAgo = "Synced now",
-                todayRevenue = totalRevenue,
-                growthPercent = "+18.4%",
-                yesterdayRevenue = totalRevenue * 0.85,
-                revenueDiff = totalRevenue * 0.15,
-                peakTime = "Live",
-                peakAmount = "₴ ${totalRevenue.roundToInt()}",
-                dailyPlan = plan,
-                planPercent = planPct,
-                ordersCount = activeCount,
-                ordersPerHour = "+$activeCount live",
-                completedPercent = "$completedPct% виконано",
-                avgCheck = avgCheck,
-                avgCheckGrowth = "+8.2%",
-                avgCheckTarget = maxOf(avgCheck * 0.9, 550.0),
-                packSpeedMin = "18 хв",
-                packSpeedDelta = "(-4 хв)",
-                conversionRate = "3.4%",
-                conversionDelta = "(+0.6%)",
-                courierPickupInfo = courierInfo,
-                pendingOrdersCount = pendingCount
-            )
+                val courierInfo = when (pendingCount) {
+                    0 -> "Усі замовлення підтверджено"
+                    1 -> "1 замовлення очікує підтвердження"
+                    in 2..4 -> "$pendingCount замовлення очікують підтвердження"
+                    else -> "$pendingCount замовлень очікують підтвердження"
+                }
+
+                DashboardSummary(
+                    storeName = storeName,
+                    dateLabel = "Live • Store",
+                    updatedAgo = "Synced now",
+                    todayRevenue = totalRevenue,
+                    growthPercent = "+18.4%",
+                    yesterdayRevenue = totalRevenue * 0.85,
+                    revenueDiff = totalRevenue * 0.15,
+                    peakTime = "Live",
+                    peakAmount = "₴ ${totalRevenue.roundToInt()}",
+                    dailyPlan = plan,
+                    planPercent = planPct,
+                    ordersCount = activeCount,
+                    ordersPerHour = "+$activeCount live",
+                    completedPercent = "$completedPct% виконано",
+                    avgCheck = avgCheck,
+                    avgCheckGrowth = "+8.2%",
+                    avgCheckTarget = maxOf(avgCheck * 0.9, 550.0),
+                    packSpeedMin = "18 хв",
+                    packSpeedDelta = "(-4 хв)",
+                    conversionRate = "3.4%",
+                    conversionDelta = "(+0.6%)",
+                    courierPickupInfo = courierInfo,
+                    pendingOrdersCount = pendingCount
+                )
+            }
         }
     }
 
     override suspend fun getOrdersPage(page: Int, size: Int, query: String): Result<PaginatedResponse<OrderItem>> {
         return runCatching {
-            val customersMap = runCatching { apiService.getCustomers(storeId) }
-                .getOrDefault(emptyList())
-                .associateBy { it.id }
+            coroutineScope {
+                val customersDeferred = async {
+                    runCatching { apiService.getCustomers(storeId) }.getOrDefault(emptyList())
+                }
+                val pagedDeferred = async {
+                    apiService.getOrdersPaged(
+                        storeId = storeId,
+                        page = page,
+                        pageSize = size,
+                        search = query.takeIf { it.isNotBlank() }
+                    )
+                }
 
-            val paged = apiService.getOrdersPaged(
-                storeId = storeId,
-                page = page,
-                pageSize = size,
-                search = query.takeIf { it.isNotBlank() }
-            )
+                val customersMap = customersDeferred.await().associateBy { it.id }
+                val paged = pagedDeferred.await()
 
-            val mapped = paged.items.map { dto ->
-                mapOrder(dto, customersMap[dto.customerId])
+                val mapped = paged.items.map { dto ->
+                    mapOrder(dto, customersMap[dto.customerId])
+                }
+
+                PaginatedResponse(
+                    items = mapped,
+                    page = paged.page,
+                    pageSize = paged.pageSize,
+                    totalCount = paged.totalCount,
+                    hasMore = paged.hasNext
+                )
             }
-
-            PaginatedResponse(
-                items = mapped,
-                page = paged.page,
-                pageSize = paged.pageSize,
-                totalCount = paged.totalCount,
-                hasMore = paged.hasNext
-            )
         }
     }
 
@@ -155,7 +176,9 @@ class MerchantRepositoryImpl(
         cityFilter: String?
     ): Result<PaginatedResponse<CustomerItem>> {
         return runCatching {
-            val allOrders = runCatching { apiService.getAllOrders(storeId) }.getOrDefault(emptyList())
+            val allOrders = runCatching {
+                apiService.getOrdersPaged(storeId = storeId, page = 1, pageSize = 100, hydrateDetails = false).items
+            }.getOrDefault(emptyList())
             val ordersByCustomer = allOrders.groupBy { it.customerId }
 
             val mapped = apiService.getCustomers(storeId).map { dto ->

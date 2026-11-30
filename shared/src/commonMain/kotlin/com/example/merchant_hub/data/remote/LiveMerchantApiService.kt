@@ -19,7 +19,8 @@ class LiveMerchantApiService(
         page: Int,
         pageSize: Int,
         search: String? = null,
-        status: String? = null
+        status: String? = null,
+        hydrateDetails: Boolean = true
     ): PagedOrdersApiDto = coroutineScope {
         val response = httpClient.get("/api/orders/paged") {
             parameter("storeId", storeId)
@@ -36,6 +37,9 @@ class LiveMerchantApiService(
             throw AuthApiException("Failed to load orders (${response.status.value})")
         }
         val paged = response.body<PagedOrdersApiDto>()
+        if (!hydrateDetails) {
+            return@coroutineScope paged
+        }
         val hydrated = paged.items.map { summary ->
             async {
                 if (summary.items.isNotEmpty() && summary.details != null) {
