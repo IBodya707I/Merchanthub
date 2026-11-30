@@ -31,6 +31,13 @@ class MerchantRepositoryImpl(
             val plan = maxOf(totalRevenue * 1.15, 25000.0)
             val planPct = (totalRevenue / plan).toFloat().coerceIn(0.05f, 1f)
 
+            val courierInfo = when (pendingCount) {
+                0 -> "Усі замовлення підтверджено"
+                1 -> "1 замовлення очікує підтвердження"
+                in 2..4 -> "$pendingCount замовлення очікують підтвердження"
+                else -> "$pendingCount замовлень очікують підтвердження"
+            }
+
             DashboardSummary(
                 storeName = storeName,
                 dateLabel = "Live • Store",
@@ -53,7 +60,7 @@ class MerchantRepositoryImpl(
                 packSpeedDelta = "(-4 хв)",
                 conversionRate = "3.4%",
                 conversionDelta = "(+0.6%)",
-                courierPickupInfo = "$pendingCount замовлень очікують підтвердження",
+                courierPickupInfo = courierInfo,
                 pendingOrdersCount = pendingCount
             )
         }

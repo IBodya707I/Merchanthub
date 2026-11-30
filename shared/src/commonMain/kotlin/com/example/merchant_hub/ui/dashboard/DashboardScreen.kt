@@ -81,6 +81,7 @@ fun DashboardScreen(
             storeName = summary?.storeName ?: "Kyiv Flagship Store",
             dateLabel = summary?.dateLabel ?: if (isUk) "Сьогодні, 15 Жов" else "Today, Oct 15",
             updatedAgo = summary?.updatedAgo ?: if (isUk) "Оновлено 1 хв тому" else "Updated 1m ago",
+            showThemeToggle = !isWide,
             isDarkMode = isDarkMode,
             onToggleDarkMode = onToggleDarkMode
         )
@@ -146,6 +147,7 @@ private fun DashboardHeader(
     storeName: String,
     dateLabel: String,
     updatedAgo: String,
+    showThemeToggle: Boolean,
     isDarkMode: Boolean,
     onToggleDarkMode: (Boolean) -> Unit
 ) {
@@ -181,19 +183,21 @@ private fun DashboardHeader(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(38.dp)
-                        .clip(CircleShape)
-                        .background(AppTheme.colors.cardBg)
-                        .border(1.dp, AppTheme.colors.cardBorder, CircleShape)
-                        .clickable { onToggleDarkMode(!isDarkMode) },
-                    contentAlignment = Alignment.Center
-                ) {
-                    if (isDarkMode) {
-                        IconSun(modifier = Modifier.size(17.dp), tint = Color(0xFFF59E0B))
-                    } else {
-                        IconMoon(modifier = Modifier.size(16.dp), tint = Color(0xFF6366F1))
+                if (showThemeToggle) {
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(CircleShape)
+                            .background(AppTheme.colors.cardBg)
+                            .border(1.dp, AppTheme.colors.cardBorder, CircleShape)
+                            .clickable { onToggleDarkMode(!isDarkMode) },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (isDarkMode) {
+                            IconSun(modifier = Modifier.size(17.dp), tint = Color(0xFFF59E0B))
+                        } else {
+                            IconMoon(modifier = Modifier.size(16.dp), tint = Color(0xFF6366F1))
+                        }
                     }
                 }
 

@@ -287,7 +287,7 @@ private fun StatusBannerCard(order: OrderItem, isUk: Boolean) {
                 lineHeight = 18.sp
             )
             Text(
-                text = "Store: Kyiv Flagship • Terminal #04",
+                text = "Merchant Hub • Live Terminal",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 fontSize = 11.sp
             )

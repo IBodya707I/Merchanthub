@@ -16,7 +16,7 @@ class LiveMerchantApiService(
 ) {
     suspend fun getAllOrders(storeId: String): List<OrderApiDto> = coroutineScope {
         val statuses = listOf("Submitted", "Paid", "Shipped", "Cancelled")
-        statuses.map { status ->
+        val summaries = statuses.map { status ->
             async {
                 runCatching {
                     val response = httpClient.get("/api/orders") {
@@ -33,6 +33,16 @@ class LiveMerchantApiService(
         }.awaitAll()
             .flatten()
             .distinctBy { it.id }
+
+        summaries.map { summary ->
+            async {
+                if (summary.items.isNotEmpty() && summary.details != null) {
+                    summary
+                } else {
+                    runCatching { getOrderById(summary.id, storeId) }.getOrNull() ?: summary
+                }
+            }
+        }.awaitAll()
             .sortedByDescending { it.createdAt.orEmpty() }
     }
 
