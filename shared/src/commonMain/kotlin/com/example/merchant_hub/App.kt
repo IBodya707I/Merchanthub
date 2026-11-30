@@ -11,9 +11,12 @@ import com.example.merchant_hub.core.localization.setPlatformLocale
 import com.example.merchant_hub.core.settings.AppSettings
 import com.example.merchant_hub.di.appModule
 import com.example.merchant_hub.domain.usecase.IsOnboardingCompletedUseCase
+import com.example.merchant_hub.domain.usecase.IsUserAuthenticatedUseCase
 import com.example.merchant_hub.navigation.Screen
 import com.example.merchant_hub.ui.auth.AuthScreen
 import com.example.merchant_hub.ui.home.MerchantHomeScreen
+import com.example.merchant_hub.ui.main.MainTab
+import com.example.merchant_hub.ui.neworder.NewOrderScreen
 import com.example.merchant_hub.ui.onboarding.OnboardingScreen
 import com.example.merchant_hub.ui.theme.AppTheme
 import org.koin.compose.KoinApplication
@@ -32,7 +35,8 @@ fun App() {
 @Composable
 private fun AppContent(
     appSettings: AppSettings = koinInject(),
-    isOnboardingCompletedUseCase: IsOnboardingCompletedUseCase = koinInject()
+    isOnboardingCompletedUseCase: IsOnboardingCompletedUseCase = koinInject(),
+    isUserAuthenticatedUseCase: IsUserAuthenticatedUseCase = koinInject()
 ) {
     var currentLanguage by remember {
         mutableStateOf(appSettings.currentLanguage)
@@ -46,8 +50,16 @@ private fun AppContent(
         isOnboardingCompletedUseCase()
     }
 
+    val isUserAuthenticated = remember {
+        isUserAuthenticatedUseCase()
+    }
+
     val initialScreen = remember {
-        if (isOnboardingCompleted) Screen.Auth else Screen.Onboarding
+        when {
+            !isOnboardingCompleted -> Screen.Onboarding
+            isUserAuthenticated -> Screen.Home
+            else -> Screen.Auth
+        }
     }
 
     val backStack = remember {
@@ -56,6 +68,14 @@ private fun AppContent(
 
     var onboardingPage by remember {
         mutableStateOf(0)
+    }
+
+    var homeInitialTab by remember {
+        mutableStateOf(MainTab.DASHBOARD)
+    }
+
+    var homeInitialOrderId by remember {
+        mutableStateOf<String?>(null)
     }
 
     val systemDark = isSystemInDarkTheme()
@@ -69,6 +89,12 @@ private fun AppContent(
         val nextMode = !effectiveDarkMode
         userDarkMode = nextMode
         appSettings.isDarkMode = nextMode
+    }
+
+    val changeLanguage: (AppLanguage) -> Unit = { newLang ->
+        currentLanguage = newLang
+        appSettings.currentLanguage = newLang
+        setPlatformLocale(newLang.isoCode)
     }
 
     CompositionLocalProvider(
@@ -89,11 +115,7 @@ private fun AppContent(
                                         onboardingPage = page
                                     },
                                     onToggleDarkMode = toggleDarkMode,
-                                    onLanguageChange = { newLang ->
-                                        currentLanguage = newLang
-                                        appSettings.currentLanguage = newLang
-                                        setPlatformLocale(newLang.isoCode)
-                                    },
+                                    onLanguageChange = changeLanguage,
                                     onFinished = {
                                         backStack.add(Screen.Auth)
                                     }
@@ -103,11 +125,7 @@ private fun AppContent(
                                 AuthScreen(
                                     isDarkMode = effectiveDarkMode,
                                     onToggleDarkMode = toggleDarkMode,
-                                    onLanguageChange = { newLang ->
-                                        currentLanguage = newLang
-                                        appSettings.currentLanguage = newLang
-                                        setPlatformLocale(newLang.isoCode)
-                                    },
+                                    onLanguageChange = changeLanguage,
                                     onBack = {
                                         if (backStack.size > 1) {
                                             backStack.removeAt(backStack.size - 1)
@@ -126,10 +144,36 @@ private fun AppContent(
                                 MerchantHomeScreen(
                                     isDarkMode = effectiveDarkMode,
                                     onToggleDarkMode = toggleDarkMode,
+                                    onLanguageChange = changeLanguage,
+                                    onNewOrderClick = {
+                                        backStack.add(Screen.NewOrder)
+                                    },
                                     onResetOnboarding = {
                                         backStack.clear()
                                         onboardingPage = 0
                                         backStack.add(Screen.Onboarding)
+                                    },
+                                    onLogout = {
+                                        backStack.clear()
+                                        backStack.add(Screen.Auth)
+                                    },
+                                    initialTab = homeInitialTab,
+                                    initialOrderId = homeInitialOrderId
+                                )
+                            }
+                            Screen.NewOrder -> {
+                                NewOrderScreen(
+                                    onCancel = {
+                                        if (backStack.size > 1) {
+                                            backStack.removeAt(backStack.size - 1)
+                                        }
+                                    },
+                                    onOrderCreated = { createdOrderId ->
+                                        homeInitialTab = MainTab.ORDERS
+                                        homeInitialOrderId = createdOrderId
+                                        if (backStack.size > 1) {
+                                            backStack.removeAt(backStack.size - 1)
+                                        }
                                     }
                                 )
                             }
