@@ -2,6 +2,7 @@ package com.example.merchant_hub.ui.home
 
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.merchant_hub.core.localization.AppLanguage
 import com.example.merchant_hub.ui.customers.CustomersScreen
 import com.example.merchant_hub.ui.dashboard.DashboardScreen
@@ -19,17 +20,24 @@ fun MerchantHomeScreen(
     onNewOrderClick: () -> Unit,
     onResetOnboarding: () -> Unit,
     onLogout: () -> Unit,
-    initialTab: MainTab = MainTab.DASHBOARD,
     initialOrderId: String? = null,
+    onInitialOrderConsumed: () -> Unit = {},
     viewModel: HomeViewModel = koinViewModel(),
     modifier: Modifier = Modifier
 ) {
-    var selectedTab by remember(initialTab) { mutableStateOf(initialTab) }
-    var activeOrderId by remember(initialOrderId) { mutableStateOf(initialOrderId) }
+    val selectedTab by viewModel.selectedTab.collectAsStateWithLifecycle()
+    val activeOrderId by viewModel.activeOrderId.collectAsStateWithLifecycle()
     var hideBottomBar by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         viewModel.checkOnboardingStatus()
+    }
+
+    LaunchedEffect(initialOrderId) {
+        if (initialOrderId != null) {
+            viewModel.openOrder(initialOrderId)
+            onInitialOrderConsumed()
+        }
     }
 
     LaunchedEffect(selectedTab) {
@@ -41,7 +49,7 @@ fun MerchantHomeScreen(
     MainShell(
         selectedTab = selectedTab,
         onSelectTab = { tab ->
-            selectedTab = tab
+            viewModel.selectTab(tab)
         },
         onNewOrderClick = onNewOrderClick,
         isDarkMode = isDarkMode,
@@ -53,11 +61,10 @@ fun MerchantHomeScreen(
                 DashboardScreen(
                     onNewOrderClick = onNewOrderClick,
                     onOpenOrders = {
-                        selectedTab = MainTab.ORDERS
+                        viewModel.selectTab(MainTab.ORDERS)
                     },
                     onOrderClick = { orderId ->
-                        activeOrderId = orderId
-                        selectedTab = MainTab.ORDERS
+                        viewModel.openOrder(orderId)
                     },
                     isDarkMode = isDarkMode,
                     onToggleDarkMode = onToggleDarkMode,

@@ -18,57 +18,34 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.merchant_hub.core.localization.AppLanguage
 import com.example.merchant_hub.core.localization.LocalAppLanguage
 import com.example.merchant_hub.domain.model.*
-import com.example.merchant_hub.domain.repository.MerchantRepository
 import com.example.merchant_hub.ui.auth.components.IconLightning
 import com.example.merchant_hub.ui.common.*
 import com.example.merchant_hub.ui.onboarding.components.IconCoffee
 import com.example.merchant_hub.ui.theme.*
-import kotlinx.coroutines.launch
-import org.koin.compose.koinInject
+import org.koin.compose.viewmodel.koinViewModel
 
 @Composable
 fun NewOrderScreen(
     onCancel: () -> Unit,
     onOrderCreated: (String) -> Unit,
-    repository: MerchantRepository = koinInject(),
+    viewModel: NewOrderViewModel = koinViewModel(),
     modifier: Modifier = Modifier
 ) {
     val isUk = LocalAppLanguage.current == AppLanguage.UA
-    val coroutineScope = rememberCoroutineScope()
+    val uiState by viewModel.state.collectAsStateWithLifecycle()
 
-    var catalog by remember { mutableStateOf<List<CatalogProduct>>(emptyList()) }
-    var customers by remember { mutableStateOf<List<CustomerItem>>(emptyList()) }
-    var selectedCustomerIndex by remember { mutableStateOf(0) }
-    var lineItems by remember { mutableStateOf<List<OrderLineItem>>(emptyList()) }
-    var fulfillment by remember { mutableStateOf(FulfillmentMethod.NOVA_POSHTA) }
-    var destination by remember { mutableStateOf("Відділення #42, вул. Січових Стрільців, 14") }
-    var notes by remember { mutableStateOf("") }
-    var isSubmitting by remember { mutableStateOf(false) }
-
-    LaunchedEffect(Unit) {
-        repository.getCustomersPage(page = 1, size = 20).onSuccess { customers = it.items }
-        repository.getCatalogProducts().onSuccess { products ->
-            catalog = products
-            if (lineItems.isEmpty() && products.isNotEmpty()) {
-                val first = products.first()
-                lineItems = listOf(
-                    OrderLineItem(
-                        productId = first.id,
-                        sku = first.sku,
-                        name = first.name,
-                        variant = "In Stock (${first.stockCount})",
-                        quantity = 1,
-                        unitPrice = first.unitPrice
-                    )
-                )
-            }
-        }
-    }
-
-    val selectedCustomer = customers.getOrNull(selectedCustomerIndex)
+    val catalog = uiState.catalog
+    val customers = uiState.customers
+    val lineItems = uiState.lineItems
+    val fulfillment = uiState.fulfillment
+    val destination = uiState.destination
+    val notes = uiState.notes
+    val isSubmitting = uiState.isSubmitting
+    val selectedCustomer = customers.getOrNull(uiState.selectedCustomerIndex)
     val subtotal = lineItems.sumOf { it.unitPrice * it.quantity }
     val vat = subtotal * 0.20
 
@@ -95,7 +72,10 @@ fun NewOrderScreen(
                 fontWeight = FontWeight.Medium,
                 modifier = Modifier
                     .clip(RoundedCornerShape(8.dp))
-                    .clickable { onCancel() }
+                    .clickable {
+                        viewModel.resetDraft()
+                        onCancel()
+                    }
                     .padding(horizontal = 6.dp, vertical = 4.dp)
             )
 
@@ -113,10 +93,7 @@ fun NewOrderScreen(
                 fontWeight = FontWeight.SemiBold,
                 modifier = Modifier
                     .clip(RoundedCornerShape(8.dp))
-                    .clickable {
-                        lineItems = emptyList()
-                        notes = ""
-                    }
+                    .clickable { viewModel.clearDraft() }
                     .padding(horizontal = 6.dp, vertical = 4.dp)
             )
         }
@@ -254,11 +231,7 @@ fun NewOrderScreen(
                                 }
 
                                 OutlinedButton(
-                                    onClick = {
-                                        if (customers.isNotEmpty()) {
-                                            selectedCustomerIndex = (selectedCustomerIndex + 1) % customers.size
-                                        }
-                                    },
+                                    onClick = { viewModel.cycleCustomer() },
                                     shape = RoundedCornerShape(10.dp),
                                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                                     border = BorderStroke(1.dp, AppTheme.colors.cardBorder)
@@ -374,9 +347,7 @@ fun NewOrderScreen(
                                     modifier = Modifier
                                         .size(30.dp)
                                         .clip(CircleShape)
-                                        .clickable {
-                                            lineItems = lineItems.toMutableList().apply { removeAt(index) }
-                                        },
+                                        .clickable { viewModel.removeLineItem(index) },
                                     contentAlignment = Alignment.Center
                                 ) {
                                     IconTrash(modifier = Modifier.size(15.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -412,13 +383,7 @@ fun NewOrderScreen(
                                         fontWeight = FontWeight.Bold,
                                         modifier = Modifier
                                             .clip(CircleShape)
-                                            .clickable {
-                                                if (item.quantity > 1) {
-                                                    lineItems = lineItems.toMutableList().apply {
-                                                        this[index] = item.copy(quantity = item.quantity - 1)
-                                                    }
-                                                }
-                                            }
+                                            .clickable { viewModel.updateQuantity(index, -1) }
                                             .padding(horizontal = 8.dp, vertical = 2.dp)
                                     )
                                     Text(
@@ -435,11 +400,7 @@ fun NewOrderScreen(
                                         fontWeight = FontWeight.Bold,
                                         modifier = Modifier
                                             .clip(CircleShape)
-                                            .clickable {
-                                                lineItems = lineItems.toMutableList().apply {
-                                                    this[index] = item.copy(quantity = item.quantity + 1)
-                                                }
-                                            }
+                                            .clickable { viewModel.updateQuantity(index, 1) }
                                             .padding(horizontal = 8.dp, vertical = 2.dp)
                                     )
                                 }
@@ -471,19 +432,8 @@ fun NewOrderScreen(
                 }
 
                 OutlinedButton(
-                    onClick = {
-                        if (catalog.isNotEmpty()) {
-                            val nextProduct = catalog[lineItems.size % catalog.size]
-                            lineItems = lineItems + OrderLineItem(
-                                productId = nextProduct.id,
-                                sku = nextProduct.sku,
-                                name = nextProduct.name,
-                                variant = "In Stock (${nextProduct.stockCount})",
-                                quantity = 1,
-                                unitPrice = nextProduct.unitPrice
-                            )
-                        }
-                    },
+                    onClick = { viewModel.addNextCatalogProduct() },
+                    enabled = catalog.isNotEmpty(),
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(46.dp),
@@ -521,19 +471,19 @@ fun NewOrderScreen(
                     FulfillmentOptionCard(
                         label = "Nova Poshta",
                         isSelected = fulfillment == FulfillmentMethod.NOVA_POSHTA,
-                        onClick = { fulfillment = FulfillmentMethod.NOVA_POSHTA },
+                        onClick = { viewModel.onFulfillmentChange(FulfillmentMethod.NOVA_POSHTA) },
                         modifier = Modifier.weight(1f)
                     )
                     FulfillmentOptionCard(
                         label = if (isUk) "Кур'єр" else "Courier",
                         isSelected = fulfillment == FulfillmentMethod.COURIER,
-                        onClick = { fulfillment = FulfillmentMethod.COURIER },
+                        onClick = { viewModel.onFulfillmentChange(FulfillmentMethod.COURIER) },
                         modifier = Modifier.weight(1f)
                     )
                     FulfillmentOptionCard(
                         label = if (isUk) "Самовивіз" else "Self-Pickup",
                         isSelected = fulfillment == FulfillmentMethod.SELF_PICKUP,
-                        onClick = { fulfillment = FulfillmentMethod.SELF_PICKUP },
+                        onClick = { viewModel.onFulfillmentChange(FulfillmentMethod.SELF_PICKUP) },
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -555,14 +505,14 @@ fun NewOrderScreen(
                         )
                         OutlinedTextField(
                             value = destination,
-                            onValueChange = { destination = it },
+                            onValueChange = { viewModel.onDestinationChange(it) },
                             singleLine = true,
                             shape = RoundedCornerShape(12.dp),
                             modifier = Modifier.fillMaxWidth()
                         )
                         OutlinedTextField(
                             value = notes,
-                            onValueChange = { notes = it },
+                            onValueChange = { viewModel.onNotesChange(it) },
                             placeholder = {
                                 Text(
                                     text = if (isUk) "Внутрішні нотатки (напр. зателефонувати перед пакуванням)" else "Internal merchant notes...",
@@ -631,25 +581,7 @@ fun NewOrderScreen(
                 }
 
                 Button(
-                    onClick = {
-                        val customer = selectedCustomer ?: return@Button
-                        if (lineItems.isEmpty() || isSubmitting) return@Button
-                        isSubmitting = true
-                        coroutineScope.launch {
-                            repository.createOrder(
-                                customer = customer,
-                                items = lineItems,
-                                fulfillment = fulfillment,
-                                destination = destination,
-                                notes = notes
-                            ).onSuccess { created ->
-                                isSubmitting = false
-                                onOrderCreated(created.id)
-                            }.onFailure {
-                                isSubmitting = false
-                            }
-                        }
-                    },
+                    onClick = { viewModel.submitOrder(onOrderCreated) },
                     enabled = lineItems.isNotEmpty() && selectedCustomer != null && !isSubmitting,
                     modifier = Modifier
                         .fillMaxWidth()

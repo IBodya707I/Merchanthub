@@ -30,12 +30,12 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.merchant_hub.core.localization.AppLanguage
 import com.example.merchant_hub.core.localization.LocalAppLanguage
 import com.example.merchant_hub.domain.model.DashboardSummary
 import com.example.merchant_hub.domain.model.OrderItem
 import com.example.merchant_hub.domain.model.OrderStatus
-import com.example.merchant_hub.domain.repository.MerchantRepository
 import com.example.merchant_hub.ui.auth.components.IconLightning
 import com.example.merchant_hub.ui.auth.components.IconMoon
 import com.example.merchant_hub.ui.auth.components.IconSun
@@ -46,9 +46,7 @@ import com.example.merchant_hub.ui.onboarding.components.IconShoppingBag
 import com.example.merchant_hub.ui.onboarding.components.IconTrendingUp
 import com.example.merchant_hub.ui.onboarding.components.PulsingStatusDot
 import com.example.merchant_hub.ui.theme.*
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
-import org.koin.compose.koinInject
+import org.koin.compose.viewmodel.koinViewModel
 
 @Composable
 fun DashboardScreen(
@@ -57,23 +55,14 @@ fun DashboardScreen(
     onOrderClick: (String) -> Unit,
     isDarkMode: Boolean = AppTheme.colors.isDark,
     onToggleDarkMode: (Boolean) -> Unit = {},
-    repository: MerchantRepository = koinInject(),
+    viewModel: DashboardViewModel = koinViewModel(),
     modifier: Modifier = Modifier
 ) {
     val isUk = LocalAppLanguage.current == AppLanguage.UA
-    var summary by remember { mutableStateOf<DashboardSummary?>(null) }
-    var recentOrders by remember { mutableStateOf<List<OrderItem>>(emptyList()) }
-    var isLoading by remember { mutableStateOf(true) }
-
-    LaunchedEffect(Unit) {
-        coroutineScope {
-            val summaryDeferred = async { repository.getDashboardSummary() }
-            val ordersDeferred = async { repository.getOrdersPage(page = 1, size = 4) }
-            summaryDeferred.await().onSuccess { summary = it }
-            ordersDeferred.await().onSuccess { recentOrders = it.items }
-        }
-        isLoading = false
-    }
+    val uiState by viewModel.state.collectAsStateWithLifecycle()
+    val summary = uiState.summary
+    val recentOrders = uiState.recentOrders
+    val isLoading = uiState.isLoading
 
     val windowSizeClass = currentWindowAdaptiveInfo().windowSizeClass
     val isWide = windowSizeClass.isWidthAtLeastBreakpoint(840)

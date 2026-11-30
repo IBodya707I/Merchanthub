@@ -22,67 +22,34 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.merchant_hub.core.localization.AppLanguage
 import com.example.merchant_hub.core.localization.LocalAppLanguage
 import com.example.merchant_hub.domain.model.CustomerItem
 import com.example.merchant_hub.domain.model.CustomerTier
-import com.example.merchant_hub.domain.repository.MerchantRepository
 import com.example.merchant_hub.ui.common.*
 import com.example.merchant_hub.ui.onboarding.components.IconTrendingUp
 import com.example.merchant_hub.ui.onboarding.components.IconUser
 import com.example.merchant_hub.ui.theme.*
-import kotlinx.coroutines.launch
-import org.koin.compose.koinInject
+import org.koin.compose.viewmodel.koinViewModel
 
 @Composable
 fun CustomersScreen(
-    repository: MerchantRepository = koinInject(),
+    viewModel: CustomersViewModel = koinViewModel(),
     modifier: Modifier = Modifier
 ) {
     val isUk = LocalAppLanguage.current == AppLanguage.UA
-    val coroutineScope = rememberCoroutineScope()
+    val uiState by viewModel.state.collectAsStateWithLifecycle()
     val windowSizeClass = currentWindowAdaptiveInfo().windowSizeClass
     val isWide = windowSizeClass.isWidthAtLeastBreakpoint(780)
 
-    var customers by remember { mutableStateOf<List<CustomerItem>>(emptyList()) }
-    var totalCustomersCount by remember { mutableStateOf(0) }
-    var activeBuyersCount by remember { mutableStateOf(0) }
-    var avgLtv by remember { mutableStateOf(0.0) }
-    var searchQuery by remember { mutableStateOf("") }
-    var selectedTier by remember { mutableStateOf<CustomerTier?>(null) }
-    var selectedCity by remember { mutableStateOf<String?>(null) }
-
-    fun reload(
-        query: String = searchQuery,
-        tier: CustomerTier? = selectedTier,
-        city: String? = selectedCity,
-        updateStats: Boolean = false
-    ) {
-        coroutineScope.launch {
-            repository.getCustomersPage(
-                page = 1,
-                size = 50,
-                query = query,
-                tierFilter = tier,
-                cityFilter = city
-            ).onSuccess { page ->
-                customers = page.items
-                if (updateStats) {
-                    totalCustomersCount = page.totalCount
-                    activeBuyersCount = page.items.count { it.ordersCount > 0 }
-                    avgLtv = if (page.items.isNotEmpty()) {
-                        page.items.sumOf { it.ltv } / page.items.size
-                    } else {
-                        0.0
-                    }
-                }
-            }
-        }
-    }
-
-    LaunchedEffect(Unit) {
-        reload(updateStats = true)
-    }
+    val customers = uiState.customers
+    val totalCustomersCount = uiState.totalCustomersCount
+    val activeBuyersCount = uiState.activeBuyersCount
+    val avgLtv = uiState.avgLtv
+    val searchQuery = uiState.searchQuery
+    val selectedTier = uiState.selectedTier
+    val selectedCity = uiState.selectedCity
 
     Box(
         modifier = modifier
@@ -246,10 +213,7 @@ fun CustomersScreen(
 
                     OutlinedTextField(
                         value = searchQuery,
-                        onValueChange = {
-                            searchQuery = it
-                            reload(query = it)
-                        },
+                        onValueChange = { viewModel.onSearchQueryChanged(it) },
                         placeholder = {
                             Text(
                                 text = if (isUk) "Пошук за ім'ям, email, телефоном..." else "Search by name, email, phone...",
@@ -279,34 +243,22 @@ fun CustomersScreen(
                         FilterPill(
                             label = if (isUk) "Всі ($totalCustomersCount)" else "All ($totalCustomersCount)",
                             isSelected = selectedTier == null,
-                            onClick = {
-                                selectedTier = null
-                                reload(tier = null)
-                            }
+                            onClick = { viewModel.onTierSelected(null) }
                         )
                         FilterPill(
                             label = "VIP",
                             isSelected = selectedTier == CustomerTier.VIP,
-                            onClick = {
-                                selectedTier = CustomerTier.VIP
-                                reload(tier = CustomerTier.VIP)
-                            }
+                            onClick = { viewModel.onTierSelected(CustomerTier.VIP) }
                         )
                         FilterPill(
                             label = if (isUk) "Постійні" else "Regular",
                             isSelected = selectedTier == CustomerTier.REGULAR,
-                            onClick = {
-                                selectedTier = CustomerTier.REGULAR
-                                reload(tier = CustomerTier.REGULAR)
-                            }
+                            onClick = { viewModel.onTierSelected(CustomerTier.REGULAR) }
                         )
                         FilterPill(
                             label = if (isUk) "Нові" else "New",
                             isSelected = selectedTier == CustomerTier.NEW,
-                            onClick = {
-                                selectedTier = CustomerTier.NEW
-                                reload(tier = CustomerTier.NEW)
-                            }
+                            onClick = { viewModel.onTierSelected(CustomerTier.NEW) }
                         )
                     }
 
@@ -332,10 +284,7 @@ fun CustomersScreen(
                                         if (isSelected) AppTheme.colors.badgeBrandBorder else AppTheme.colors.cardBorder,
                                         RoundedCornerShape(10.dp)
                                     )
-                                    .clickable {
-                                        selectedCity = cityKey
-                                        reload(city = cityKey)
-                                    }
+                                    .clickable { viewModel.onCitySelected(cityKey) }
                                     .padding(horizontal = 10.dp, vertical = 6.dp)
                             )
                         }

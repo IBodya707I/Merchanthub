@@ -8,15 +8,17 @@ import androidx.paging.PagingData
 import androidx.paging.cachedIn
 import com.example.merchant_hub.domain.model.OrderItem
 import com.example.merchant_hub.domain.model.OrderStatus
-import com.example.merchant_hub.domain.repository.MerchantRepository
+import com.example.merchant_hub.domain.usecase.GetOrderDetailsUseCase
 import com.example.merchant_hub.domain.usecase.GetOrdersPageUseCase
+import com.example.merchant_hub.domain.usecase.UpdateOrderStatusUseCase
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 
 class OrdersViewModel(
     private val getOrdersPageUseCase: GetOrdersPageUseCase,
-    private val repository: MerchantRepository
+    private val getOrderDetailsUseCase: GetOrderDetailsUseCase,
+    private val updateOrderStatusUseCase: UpdateOrderStatusUseCase
 ) : ViewModel() {
 
     private val _searchQuery = MutableStateFlow("")
@@ -58,7 +60,7 @@ class OrdersViewModel(
             _selectedOrder.value = fallback
         }
         viewModelScope.launch {
-            repository.getOrderById(orderId).onSuccess { full ->
+            getOrderDetailsUseCase(orderId).onSuccess { full ->
                 if (full != null) {
                     _selectedOrder.value = full
                 }
@@ -68,7 +70,7 @@ class OrdersViewModel(
 
     fun updateOrderStatus(orderId: String, newStatus: OrderStatus, onSuccess: () -> Unit) {
         viewModelScope.launch {
-            repository.updateOrderStatus(orderId, newStatus).onSuccess { updated ->
+            updateOrderStatusUseCase(orderId, newStatus).onSuccess { updated ->
                 if (updated != null && _selectedOrder.value?.id == updated.id) {
                     _selectedOrder.value = updated
                 }
@@ -80,7 +82,7 @@ class OrdersViewModel(
     fun confirmAllPending(pendingIds: List<String>, onSuccess: () -> Unit) {
         viewModelScope.launch {
             pendingIds.forEach { pid ->
-                repository.updateOrderStatus(pid, OrderStatus.CONFIRMED).onSuccess { updated ->
+                updateOrderStatusUseCase(pid, OrderStatus.CONFIRMED).onSuccess { updated ->
                     if (updated != null && _selectedOrder.value?.id == updated.id) {
                         _selectedOrder.value = updated
                     }

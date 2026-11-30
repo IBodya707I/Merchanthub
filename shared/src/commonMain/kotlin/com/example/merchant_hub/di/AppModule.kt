@@ -14,7 +14,10 @@ import com.example.merchant_hub.domain.repository.MerchantRepository
 import com.example.merchant_hub.domain.repository.OnboardingRepository
 import com.example.merchant_hub.domain.usecase.*
 import com.example.merchant_hub.ui.auth.mvi.AuthViewModel
+import com.example.merchant_hub.ui.customers.CustomersViewModel
+import com.example.merchant_hub.ui.dashboard.DashboardViewModel
 import com.example.merchant_hub.ui.home.HomeViewModel
+import com.example.merchant_hub.ui.neworder.NewOrderViewModel
 import com.example.merchant_hub.ui.onboarding.mvi.OnboardingViewModel
 import com.example.merchant_hub.ui.orders.OrdersViewModel
 import org.koin.core.module.dsl.viewModel
@@ -38,8 +41,17 @@ val appModule = module {
     factory { LogoutUseCase(get()) }
     factory { IsUserAuthenticatedUseCase(get()) }
     factory { GetOrdersPageUseCase(get()) }
+    factory { GetOrderDetailsUseCase(get()) }
+    factory { UpdateOrderStatusUseCase(get()) }
+    factory { GetDashboardSummaryUseCase(get()) }
+    factory { GetCustomersPageUseCase(get()) }
+    factory { GetCatalogProductsUseCase(get()) }
+    factory { CreateOrderUseCase(get()) }
     viewModel { OnboardingViewModel(get()) }
     viewModel { AuthViewModel(get(), get()) }
     viewModel { HomeViewModel(get(), get(), get()) }
-    viewModel { OrdersViewModel(get(), get()) }
+    viewModel { DashboardViewModel(get(), get()) }
+    viewModel { OrdersViewModel(get(), get(), get()) }
+    viewModel { CustomersViewModel(get()) }
+    viewModel { NewOrderViewModel(get(), get(), get()) }
 }

@@ -11,8 +11,6 @@ fun initPlatformContext(context: Context) {
 
 actual val gatewayBaseUrl: String = "http://10.0.2.2:5000"
 
-actual val ordersServiceFallbackUrl: String = "http://10.0.2.2:5096"
-
 actual fun createKSafe(): KSafe {
     val ctx = requireNotNull(appContext) { "Platform context is not initialized" }
     return KSafe(ctx)

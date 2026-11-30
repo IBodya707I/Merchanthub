@@ -15,7 +15,6 @@ import com.example.merchant_hub.domain.usecase.IsUserAuthenticatedUseCase
 import com.example.merchant_hub.navigation.Screen
 import com.example.merchant_hub.ui.auth.AuthScreen
 import com.example.merchant_hub.ui.home.MerchantHomeScreen
-import com.example.merchant_hub.ui.main.MainTab
 import com.example.merchant_hub.ui.neworder.NewOrderScreen
 import com.example.merchant_hub.ui.onboarding.OnboardingScreen
 import com.example.merchant_hub.ui.theme.AppTheme
@@ -70,11 +69,7 @@ private fun AppContent(
         mutableStateOf(0)
     }
 
-    var homeInitialTab by remember {
-        mutableStateOf(MainTab.DASHBOARD)
-    }
-
-    var homeInitialOrderId by remember {
+    var pendingOrderId by remember {
         mutableStateOf<String?>(null)
     }
 
@@ -157,8 +152,10 @@ private fun AppContent(
                                         backStack.clear()
                                         backStack.add(Screen.Auth)
                                     },
-                                    initialTab = homeInitialTab,
-                                    initialOrderId = homeInitialOrderId
+                                    initialOrderId = pendingOrderId,
+                                    onInitialOrderConsumed = {
+                                        pendingOrderId = null
+                                    }
                                 )
                             }
                             Screen.NewOrder -> {
@@ -169,8 +166,7 @@ private fun AppContent(
                                         }
                                     },
                                     onOrderCreated = { createdOrderId ->
-                                        homeInitialTab = MainTab.ORDERS
-                                        homeInitialOrderId = createdOrderId
+                                        pendingOrderId = createdOrderId
                                         if (backStack.size > 1) {
                                             backStack.removeAt(backStack.size - 1)
                                         }

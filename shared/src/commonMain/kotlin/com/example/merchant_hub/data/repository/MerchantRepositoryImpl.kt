@@ -24,8 +24,7 @@ class MerchantRepositoryImpl(
                     apiService.getOrdersPaged(
                         storeId = storeId,
                         page = 1,
-                        pageSize = 100,
-                        hydrateDetails = false
+                        pageSize = 100
                     )
                 }
                 val storeNameDeferred = async { apiService.getStoreName(storeId) }
@@ -177,7 +176,7 @@ class MerchantRepositoryImpl(
     ): Result<PaginatedResponse<CustomerItem>> {
         return runCatching {
             val allOrders = runCatching {
-                apiService.getOrdersPaged(storeId = storeId, page = 1, pageSize = 100, hydrateDetails = false).items
+                apiService.getOrdersPaged(storeId = storeId, page = 1, pageSize = 100).items
             }.getOrDefault(emptyList())
             val ordersByCustomer = allOrders.groupBy { it.customerId }
 

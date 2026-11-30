@@ -1,15 +1,10 @@
 package com.example.merchant_hub.data.remote
 
-import com.example.merchant_hub.core.network.ordersServiceFallbackUrl
 import com.example.merchant_hub.data.remote.dto.*
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.request.*
-import io.ktor.http.HttpStatusCode
 import io.ktor.http.isSuccess
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.coroutineScope
 
 class LiveMerchantApiService(
     private val httpClient: HttpClient
@@ -19,9 +14,8 @@ class LiveMerchantApiService(
         page: Int,
         pageSize: Int,
         search: String? = null,
-        status: String? = null,
-        hydrateDetails: Boolean = true
-    ): PagedOrdersApiDto = coroutineScope {
+        status: String? = null
+    ): PagedOrdersApiDto {
         val response = httpClient.get("/api/orders/paged") {
             parameter("storeId", storeId)
             parameter("page", page)
@@ -36,52 +30,7 @@ class LiveMerchantApiService(
         if (!response.status.isSuccess()) {
             throw AuthApiException("Failed to load orders (${response.status.value})")
         }
-        val paged = response.body<PagedOrdersApiDto>()
-        if (!hydrateDetails) {
-            return@coroutineScope paged
-        }
-        val hydrated = paged.items.map { summary ->
-            async {
-                if (summary.items.isNotEmpty() && summary.details != null) {
-                    summary
-                } else {
-                    runCatching { getOrderById(summary.id, storeId) }.getOrNull() ?: summary
-                }
-            }
-        }.awaitAll()
-        paged.copy(items = hydrated)
-    }
-
-    suspend fun getAllOrders(storeId: String): List<OrderApiDto> = coroutineScope {
-        val statuses = listOf("Submitted", "Paid", "Shipped", "Cancelled")
-        val summaries = statuses.map { status ->
-            async {
-                runCatching {
-                    val response = httpClient.get("/api/orders") {
-                        parameter("storeId", storeId)
-                        parameter("status", status)
-                    }
-                    if (response.status.isSuccess()) {
-                        response.body<List<OrderApiDto>>()
-                    } else {
-                        emptyList()
-                    }
-                }.getOrDefault(emptyList())
-            }
-        }.awaitAll()
-            .flatten()
-            .distinctBy { it.id }
-
-        summaries.map { summary ->
-            async {
-                if (summary.items.isNotEmpty() && summary.details != null) {
-                    summary
-                } else {
-                    runCatching { getOrderById(summary.id, storeId) }.getOrNull() ?: summary
-                }
-            }
-        }.awaitAll()
-            .sortedByDescending { it.createdAt.orEmpty() }
+        return response.body()
     }
 
     suspend fun getOrderById(id: String, storeId: String): OrderApiDto? {
@@ -133,25 +82,10 @@ class LiveMerchantApiService(
     }
 
     suspend fun getCustomers(storeId: String): List<CustomerApiDto> {
-        val gatewayResponse = runCatching {
-            httpClient.get("/api/customers") {
-                parameter("storeId", storeId)
-            }
-        }.getOrNull()
-
-        if (gatewayResponse != null && gatewayResponse.status.isSuccess()) {
-            return gatewayResponse.body()
+        val response = httpClient.get("/api/customers") {
+            parameter("storeId", storeId)
         }
-
-        if (gatewayResponse == null || gatewayResponse.status == HttpStatusCode.NotFound) {
-            val fallbackResponse = httpClient.get("$ordersServiceFallbackUrl/api/customers") {
-                parameter("storeId", storeId)
-            }
-            if (fallbackResponse.status.isSuccess()) {
-                return fallbackResponse.body()
-            }
-        }
-        return emptyList()
+        return if (response.status.isSuccess()) response.body() else emptyList()
     }
 
     suspend fun getStoreName(storeId: String): String? {
