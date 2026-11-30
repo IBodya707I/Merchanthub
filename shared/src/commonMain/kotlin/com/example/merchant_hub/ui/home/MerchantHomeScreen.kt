@@ -44,6 +44,8 @@ fun MerchantHomeScreen(
             selectedTab = tab
         },
         onNewOrderClick = onNewOrderClick,
+        isDarkMode = isDarkMode,
+        onToggleDarkMode = onToggleDarkMode,
         hideBottomBarOnCompact = hideBottomBar && selectedTab == MainTab.ORDERS
     ) { contentModifier ->
         when (selectedTab) {
@@ -57,6 +59,8 @@ fun MerchantHomeScreen(
                         activeOrderId = orderId
                         selectedTab = MainTab.ORDERS
                     },
+                    isDarkMode = isDarkMode,
+                    onToggleDarkMode = onToggleDarkMode,
                     modifier = contentModifier
                 )
             }

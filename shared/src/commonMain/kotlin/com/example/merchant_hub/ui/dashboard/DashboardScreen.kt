@@ -36,6 +36,8 @@ import com.example.merchant_hub.domain.model.OrderItem
 import com.example.merchant_hub.domain.model.OrderStatus
 import com.example.merchant_hub.domain.repository.MerchantRepository
 import com.example.merchant_hub.ui.auth.components.IconLightning
+import com.example.merchant_hub.ui.auth.components.IconMoon
+import com.example.merchant_hub.ui.auth.components.IconSun
 import com.example.merchant_hub.ui.common.*
 import com.example.merchant_hub.ui.onboarding.components.IconBell
 import com.example.merchant_hub.ui.onboarding.components.IconRefresh
@@ -50,6 +52,8 @@ fun DashboardScreen(
     onNewOrderClick: () -> Unit,
     onOpenOrders: () -> Unit,
     onOrderClick: (String) -> Unit,
+    isDarkMode: Boolean = AppTheme.colors.isDark,
+    onToggleDarkMode: (Boolean) -> Unit = {},
     repository: MerchantRepository = koinInject(),
     modifier: Modifier = Modifier
 ) {
@@ -76,7 +80,9 @@ fun DashboardScreen(
         DashboardHeader(
             storeName = summary?.storeName ?: "Kyiv Flagship Store",
             dateLabel = summary?.dateLabel ?: if (isUk) "Сьогодні, 15 Жов" else "Today, Oct 15",
-            updatedAgo = summary?.updatedAgo ?: if (isUk) "Оновлено 1 хв тому" else "Updated 1m ago"
+            updatedAgo = summary?.updatedAgo ?: if (isUk) "Оновлено 1 хв тому" else "Updated 1m ago",
+            isDarkMode = isDarkMode,
+            onToggleDarkMode = onToggleDarkMode
         )
 
         val currentSummary = summary
@@ -139,7 +145,9 @@ fun DashboardScreen(
 private fun DashboardHeader(
     storeName: String,
     dateLabel: String,
-    updatedAgo: String
+    updatedAgo: String,
+    isDarkMode: Boolean,
+    onToggleDarkMode: (Boolean) -> Unit
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(
@@ -173,6 +181,22 @@ private fun DashboardHeader(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
+                Box(
+                    modifier = Modifier
+                        .size(38.dp)
+                        .clip(CircleShape)
+                        .background(AppTheme.colors.cardBg)
+                        .border(1.dp, AppTheme.colors.cardBorder, CircleShape)
+                        .clickable { onToggleDarkMode(!isDarkMode) },
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (isDarkMode) {
+                        IconSun(modifier = Modifier.size(17.dp), tint = Color(0xFFF59E0B))
+                    } else {
+                        IconMoon(modifier = Modifier.size(16.dp), tint = Color(0xFF6366F1))
+                    }
+                }
+
                 Box(
                     modifier = Modifier
                         .size(38.dp)

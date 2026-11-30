@@ -95,7 +95,23 @@ fun OrdersAdaptiveScreen(
     }
 
     val activeOrderId = navigator.currentDestination?.contentKey ?: selectedOrderId
-    val selectedOrder = orders.firstOrNull { it.id == activeOrderId } ?: orders.firstOrNull()
+    var detailedOrder by remember { mutableStateOf<OrderItem?>(null) }
+
+    LaunchedEffect(activeOrderId, orders) {
+        val targetId = activeOrderId ?: orders.firstOrNull()?.id
+        if (targetId != null) {
+            detailedOrder = orders.firstOrNull { it.id == targetId }
+            repository.getOrderById(targetId).onSuccess { full ->
+                if (full != null) {
+                    detailedOrder = full
+                }
+            }
+        } else {
+            detailedOrder = null
+        }
+    }
+
+    val selectedOrder = detailedOrder ?: orders.firstOrNull { it.id == activeOrderId } ?: orders.firstOrNull()
 
     ListDetailPaneScaffold(
         modifier = modifier.fillMaxSize(),
@@ -132,6 +148,24 @@ fun OrdersAdaptiveScreen(
                             repository.updateOrderStatus(orderId, OrderStatus.CONFIRMED).onSuccess { updated ->
                                 if (updated != null) {
                                     orders = orders.map { if (it.id == updated.id) updated else it }
+                                    if (detailedOrder?.id == updated.id) {
+                                        detailedOrder = updated
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    onConfirmAllPending = {
+                        coroutineScope.launch {
+                            val pendingIds = orders.filter { it.status == OrderStatus.PENDING }.map { it.id }
+                            pendingIds.forEach { pid ->
+                                repository.updateOrderStatus(pid, OrderStatus.CONFIRMED).onSuccess { updated ->
+                                    if (updated != null) {
+                                        orders = orders.map { if (it.id == updated.id) updated else it }
+                                        if (detailedOrder?.id == updated.id) {
+                                            detailedOrder = updated
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -190,6 +224,7 @@ private fun OrdersListPaneContent(
     onNewOrderClick: () -> Unit,
     onSelectOrder: (String) -> Unit,
     onQuickConfirm: (String) -> Unit,
+    onConfirmAllPending: () -> Unit,
     isUk: Boolean
 ) {
     val pendingCount = orders.count { it.status == OrderStatus.PENDING }
@@ -307,8 +342,15 @@ private fun OrdersListPaneContent(
                             .clip(CircleShape)
                             .background(AppTheme.colors.primaryButton)
                     )
+                    val pendingLabel = if (isUk) {
+                        if (pendingCount == 1) "1 замовлення очікує підтвердження"
+                        else "$pendingCount замовлень очікують підтвердження"
+                    } else {
+                        if (pendingCount == 1) "1 pending order requires action"
+                        else "$pendingCount pending orders require action"
+                    }
                     Text(
-                        text = if (isUk) "$pendingCount замовлень очікують підтвердження" else "$pendingCount pending orders require action",
+                        text = pendingLabel,
                         color = MaterialTheme.colorScheme.onBackground,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Medium,
@@ -319,16 +361,19 @@ private fun OrdersListPaneContent(
                     modifier = Modifier
                         .clip(RoundedCornerShape(10.dp))
                         .background(AppTheme.colors.cardBg)
+                        .clickable { onConfirmAllPending() }
                         .padding(horizontal = 10.dp, vertical = 5.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     IconLightning(modifier = Modifier.size(12.dp), tint = MaterialTheme.colorScheme.primary)
                     Text(
-                        text = "Batch ($pendingCount)",
+                        text = if (isUk) "Підтвердити всі ($pendingCount)" else "Confirm All ($pendingCount)",
                         color = MaterialTheme.colorScheme.primary,
                         fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        softWrap = false
                     )
                 }
             }

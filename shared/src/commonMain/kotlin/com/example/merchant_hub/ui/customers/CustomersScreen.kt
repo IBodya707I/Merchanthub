@@ -45,6 +45,9 @@ fun CustomersScreen(
     val isWide = windowSizeClass.isWidthAtLeastBreakpoint(780)
 
     var customers by remember { mutableStateOf<List<CustomerItem>>(emptyList()) }
+    var totalCustomersCount by remember { mutableStateOf(0) }
+    var activeBuyersCount by remember { mutableStateOf(0) }
+    var avgLtv by remember { mutableStateOf(0.0) }
     var searchQuery by remember { mutableStateOf("") }
     var selectedTier by remember { mutableStateOf<CustomerTier?>(null) }
     var selectedCity by remember { mutableStateOf<String?>(null) }
@@ -52,21 +55,33 @@ fun CustomersScreen(
     fun reload(
         query: String = searchQuery,
         tier: CustomerTier? = selectedTier,
-        city: String? = selectedCity
+        city: String? = selectedCity,
+        updateStats: Boolean = false
     ) {
         coroutineScope.launch {
             repository.getCustomersPage(
                 page = 1,
-                size = 30,
+                size = 50,
                 query = query,
                 tierFilter = tier,
                 cityFilter = city
-            ).onSuccess { customers = it.items }
+            ).onSuccess { page ->
+                customers = page.items
+                if (updateStats) {
+                    totalCustomersCount = page.totalCount
+                    activeBuyersCount = page.items.count { it.ordersCount > 0 }
+                    avgLtv = if (page.items.isNotEmpty()) {
+                        page.items.sumOf { it.ltv } / page.items.size
+                    } else {
+                        0.0
+                    }
+                }
+            }
         }
     }
 
     LaunchedEffect(Unit) {
-        reload()
+        reload(updateStats = true)
     }
 
     Box(
@@ -104,7 +119,7 @@ fun CustomersScreen(
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
-                                text = "(1,240)",
+                                text = "($totalCustomersCount)",
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 fontSize = 15.sp,
                                 fontWeight = FontWeight.Medium
@@ -169,14 +184,14 @@ fun CustomersScreen(
                                     }
                                 }
                                 Text(
-                                    text = "890",
+                                    text = activeBuyersCount.toString(),
                                     style = AppTheme.typography.codeLarge,
                                     color = MaterialTheme.colorScheme.onBackground,
                                     fontSize = 24.sp,
                                     fontWeight = FontWeight.Bold
                                 )
                                 Text(
-                                    text = "• +14% MoM",
+                                    text = if (isUk) "• Із замовленнями" else "• With orders",
                                     color = Emerald500,
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold
@@ -214,7 +229,7 @@ fun CustomersScreen(
                                     }
                                 }
                                 Text(
-                                    text = "₴ 14,200",
+                                    text = formatUah(avgLtv, showDecimals = false),
                                     style = AppTheme.typography.codeLarge,
                                     color = MaterialTheme.colorScheme.onBackground,
                                     fontSize = 24.sp,
@@ -262,7 +277,7 @@ fun CustomersScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         FilterPill(
-                            label = if (isUk) "Всі (1,240)" else "All (1,240)",
+                            label = if (isUk) "Всі ($totalCustomersCount)" else "All ($totalCustomersCount)",
                             isSelected = selectedTier == null,
                             onClick = {
                                 selectedTier = null

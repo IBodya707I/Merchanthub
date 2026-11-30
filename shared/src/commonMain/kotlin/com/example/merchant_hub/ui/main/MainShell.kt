@@ -23,6 +23,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.merchant_hub.core.localization.AppLanguage
 import com.example.merchant_hub.core.localization.LocalAppLanguage
+import com.example.merchant_hub.ui.auth.components.IconMoon
+import com.example.merchant_hub.ui.auth.components.IconSun
 import com.example.merchant_hub.ui.common.*
 import com.example.merchant_hub.ui.theme.AppTheme
 
@@ -31,6 +33,8 @@ fun MainShell(
     selectedTab: MainTab,
     onSelectTab: (MainTab) -> Unit,
     onNewOrderClick: () -> Unit,
+    isDarkMode: Boolean,
+    onToggleDarkMode: (Boolean) -> Unit,
     hideBottomBarOnCompact: Boolean = false,
     content: @Composable (Modifier) -> Unit
 ) {
@@ -50,6 +54,8 @@ fun MainShell(
                 selectedTab = selectedTab,
                 onSelectTab = onSelectTab,
                 onNewOrderClick = onNewOrderClick,
+                isDarkMode = isDarkMode,
+                onToggleDarkMode = onToggleDarkMode,
                 isUk = isUk
             )
             VerticalDivider(color = AppTheme.colors.cardBorder, thickness = 1.dp)
@@ -93,6 +99,8 @@ private fun MerchantNavigationRail(
     selectedTab: MainTab,
     onSelectTab: (MainTab) -> Unit,
     onNewOrderClick: () -> Unit,
+    isDarkMode: Boolean,
+    onToggleDarkMode: (Boolean) -> Unit,
     isUk: Boolean
 ) {
     Column(
@@ -168,19 +176,40 @@ private fun MerchantNavigationRail(
             }
         }
 
-        Box(
-            modifier = Modifier
-                .size(36.dp)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.primary),
-            contentAlignment = Alignment.Center
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Text(
-                text = "MH",
-                color = Color.White,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Bold
-            )
+            Box(
+                modifier = Modifier
+                    .size(38.dp)
+                    .clip(CircleShape)
+                    .background(AppTheme.colors.subCardBg)
+                    .border(1.dp, AppTheme.colors.cardBorder, CircleShape)
+                    .clickable { onToggleDarkMode(!isDarkMode) },
+                contentAlignment = Alignment.Center
+            ) {
+                if (isDarkMode) {
+                    IconSun(modifier = Modifier.size(18.dp), tint = Color(0xFFF59E0B))
+                } else {
+                    IconMoon(modifier = Modifier.size(17.dp), tint = Color(0xFF6366F1))
+                }
+            }
+
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.primary),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = "MH",
+                    color = Color.White,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
         }
     }
 }
