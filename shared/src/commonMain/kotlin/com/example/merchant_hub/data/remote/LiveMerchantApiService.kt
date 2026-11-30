@@ -14,6 +14,40 @@ import kotlinx.coroutines.coroutineScope
 class LiveMerchantApiService(
     private val httpClient: HttpClient
 ) {
+    suspend fun getOrdersPaged(
+        storeId: String,
+        page: Int,
+        pageSize: Int,
+        search: String? = null,
+        status: String? = null
+    ): PagedOrdersApiDto = coroutineScope {
+        val response = httpClient.get("/api/orders/paged") {
+            parameter("storeId", storeId)
+            parameter("page", page)
+            parameter("pageSize", pageSize)
+            if (!search.isNullOrBlank()) {
+                parameter("search", search)
+            }
+            if (!status.isNullOrBlank()) {
+                parameter("status", status)
+            }
+        }
+        if (!response.status.isSuccess()) {
+            throw AuthApiException("Failed to load orders (${response.status.value})")
+        }
+        val paged = response.body<PagedOrdersApiDto>()
+        val hydrated = paged.items.map { summary ->
+            async {
+                if (summary.items.isNotEmpty() && summary.details != null) {
+                    summary
+                } else {
+                    runCatching { getOrderById(summary.id, storeId) }.getOrNull() ?: summary
+                }
+            }
+        }.awaitAll()
+        paged.copy(items = hydrated)
+    }
+
     suspend fun getAllOrders(storeId: String): List<OrderApiDto> = coroutineScope {
         val statuses = listOf("Submitted", "Paid", "Shipped", "Cancelled")
         val summaries = statuses.map { status ->

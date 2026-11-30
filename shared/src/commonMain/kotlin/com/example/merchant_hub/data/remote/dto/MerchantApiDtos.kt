@@ -100,6 +100,17 @@ data class PagedProductsApiDto(
 )
 
 @Serializable
+data class PagedOrdersApiDto(
+    val items: List<OrderApiDto> = emptyList(),
+    val totalCount: Int = 0,
+    val page: Int = 1,
+    val pageSize: Int = 10,
+    val totalPages: Int = 0,
+    val hasNext: Boolean = false,
+    val hasPrevious: Boolean = false
+)
+
+@Serializable
 data class StoreApiDto(
     val id: String,
     val name: String = ""

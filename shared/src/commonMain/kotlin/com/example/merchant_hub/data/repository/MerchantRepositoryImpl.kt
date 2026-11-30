@@ -72,33 +72,24 @@ class MerchantRepositoryImpl(
                 .getOrDefault(emptyList())
                 .associateBy { it.id }
 
-            val mapped = apiService.getAllOrders(storeId).map { dto ->
+            val paged = apiService.getOrdersPaged(
+                storeId = storeId,
+                page = page,
+                pageSize = size,
+                search = query.takeIf { it.isNotBlank() }
+            )
+
+            val mapped = paged.items.map { dto ->
                 mapOrder(dto, customersMap[dto.customerId])
             }
 
-            val filtered = if (query.isBlank()) {
-                mapped
-            } else {
-                mapped.filter {
-                    it.orderNumber.contains(query, ignoreCase = true) ||
-                        it.customerName.contains(query, ignoreCase = true) ||
-                        it.items.any { item -> item.name.contains(query, ignoreCase = true) }
-                }
-            }
-
-            val fromIndex = (page - 1) * size
-            if (fromIndex >= filtered.size) {
-                PaginatedResponse(emptyList(), page, size, filtered.size, false)
-            } else {
-                val toIndex = minOf(fromIndex + size, filtered.size)
-                PaginatedResponse(
-                    items = filtered.subList(fromIndex, toIndex),
-                    page = page,
-                    pageSize = size,
-                    totalCount = filtered.size,
-                    hasMore = toIndex < filtered.size
-                )
-            }
+            PaginatedResponse(
+                items = mapped,
+                page = paged.page,
+                pageSize = paged.pageSize,
+                totalCount = paged.totalCount,
+                hasMore = paged.hasNext
+            )
         }
     }
 

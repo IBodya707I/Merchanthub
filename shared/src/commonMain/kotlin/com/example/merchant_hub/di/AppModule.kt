@@ -16,6 +16,7 @@ import com.example.merchant_hub.domain.usecase.*
 import com.example.merchant_hub.ui.auth.mvi.AuthViewModel
 import com.example.merchant_hub.ui.home.HomeViewModel
 import com.example.merchant_hub.ui.onboarding.mvi.OnboardingViewModel
+import com.example.merchant_hub.ui.orders.OrdersViewModel
 import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.module
 
@@ -36,7 +37,9 @@ val appModule = module {
     factory { RegisterUseCase(get()) }
     factory { LogoutUseCase(get()) }
     factory { IsUserAuthenticatedUseCase(get()) }
+    factory { GetOrdersPageUseCase(get()) }
     viewModel { OnboardingViewModel(get()) }
     viewModel { AuthViewModel(get(), get()) }
     viewModel { HomeViewModel(get(), get(), get()) }
+    viewModel { OrdersViewModel(get(), get()) }
 }
