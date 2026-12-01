@@ -1,104 +1,104 @@
 package com.example.merchant_hub.ui.home
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.example.merchant_hub.ui.theme.AppTheme
-import merchanthub.shared.generated.resources.*
-import org.jetbrains.compose.resources.stringResource
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.merchant_hub.core.localization.AppLanguage
+import com.example.merchant_hub.ui.customers.CustomersScreen
+import com.example.merchant_hub.ui.dashboard.DashboardScreen
+import com.example.merchant_hub.ui.main.MainShell
+import com.example.merchant_hub.ui.main.MainTab
+import com.example.merchant_hub.ui.orders.OrdersAdaptiveScreen
+import com.example.merchant_hub.ui.settings.SettingsScreen
 import org.koin.compose.viewmodel.koinViewModel
 
 @Composable
 fun MerchantHomeScreen(
     isDarkMode: Boolean,
     onToggleDarkMode: (Boolean) -> Unit,
+    onLanguageChange: (AppLanguage) -> Unit,
+    onNewOrderClick: () -> Unit,
     onResetOnboarding: () -> Unit,
+    onLogout: () -> Unit,
+    initialOrderId: String? = null,
+    onInitialOrderConsumed: () -> Unit = {},
     viewModel: HomeViewModel = koinViewModel(),
     modifier: Modifier = Modifier
 ) {
+    val selectedTab by viewModel.selectedTab.collectAsStateWithLifecycle()
+    val activeOrderId by viewModel.activeOrderId.collectAsStateWithLifecycle()
+    var hideBottomBar by remember { mutableStateOf(false) }
+
     LaunchedEffect(Unit) {
         viewModel.checkOnboardingStatus()
     }
 
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .statusBarsPadding()
-            .navigationBarsPadding()
-            .padding(24.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Column(
-            modifier = Modifier
-                .widthIn(max = 380.dp)
-                .fillMaxWidth(),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(64.dp)
-                    .clip(CircleShape)
-                    .background(AppTheme.colors.cardBg)
-                    .border(1.dp, AppTheme.colors.cardBorder, CircleShape),
-                contentAlignment = Alignment.Center
-            ) {
-                Text("🚀", fontSize = 28.sp)
+    LaunchedEffect(initialOrderId) {
+        if (initialOrderId != null) {
+            viewModel.openOrder(initialOrderId)
+            onInitialOrderConsumed()
+        }
+    }
+
+    LaunchedEffect(selectedTab) {
+        if (selectedTab != MainTab.ORDERS) {
+            hideBottomBar = false
+        }
+    }
+
+    MainShell(
+        selectedTab = selectedTab,
+        onSelectTab = { tab ->
+            viewModel.selectTab(tab)
+        },
+        onNewOrderClick = onNewOrderClick,
+        isDarkMode = isDarkMode,
+        onToggleDarkMode = onToggleDarkMode,
+        hideBottomBarOnCompact = hideBottomBar && selectedTab == MainTab.ORDERS
+    ) { contentModifier ->
+        when (selectedTab) {
+            MainTab.DASHBOARD -> {
+                DashboardScreen(
+                    onNewOrderClick = onNewOrderClick,
+                    onOpenOrders = {
+                        viewModel.selectTab(MainTab.ORDERS)
+                    },
+                    onOrderClick = { orderId ->
+                        viewModel.openOrder(orderId)
+                    },
+                    isDarkMode = isDarkMode,
+                    onToggleDarkMode = onToggleDarkMode,
+                    modifier = contentModifier
+                )
             }
-
-            Spacer(modifier = Modifier.height(20.dp))
-
-            Text(
-                text = stringResource(Res.string.home_title),
-                color = MaterialTheme.colorScheme.onSurface,
-                fontSize = 20.sp,
-                fontWeight = FontWeight.Bold
-            )
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            Text(
-                text = stringResource(Res.string.home_in_progress),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                fontSize = 13.sp
-            )
-
-            Spacer(modifier = Modifier.height(32.dp))
-
-            Button(
-                onClick = {
-                    viewModel.resetOnboarding()
-                    onResetOnboarding()
-                },
-                shape = RoundedCornerShape(14.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = AppTheme.colors.primaryButton,
-                    contentColor = Color.White
-                ),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(48.dp)
-            ) {
-                Text(
-                    text = stringResource(Res.string.home_btn_reset),
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.SemiBold
+            MainTab.ORDERS -> {
+                OrdersAdaptiveScreen(
+                    initialOrderId = activeOrderId,
+                    onNewOrderClick = onNewOrderClick,
+                    onDetailFullScreenChanged = { isFullScreen ->
+                        hideBottomBar = isFullScreen
+                    },
+                    modifier = contentModifier
+                )
+            }
+            MainTab.CUSTOMERS -> {
+                CustomersScreen(modifier = contentModifier)
+            }
+            MainTab.SETTINGS -> {
+                SettingsScreen(
+                    isDarkMode = isDarkMode,
+                    onToggleDarkMode = onToggleDarkMode,
+                    onLanguageChange = onLanguageChange,
+                    onResetOnboarding = {
+                        viewModel.resetOnboarding()
+                        onResetOnboarding()
+                    },
+                    onLogout = {
+                        viewModel.logout {
+                            onLogout()
+                        }
+                    },
+                    modifier = contentModifier
                 )
             }
         }

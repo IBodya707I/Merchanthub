@@ -45,6 +45,7 @@ fun AuthFormCard(
     isPasswordVisible: Boolean,
     onTogglePasswordVisibility: () -> Unit,
     isRegisterMode: Boolean = false,
+    isLoading: Boolean = false,
     onSubmit: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -296,6 +297,7 @@ fun AuthFormCard(
 
             Button(
                 onClick = onSubmit,
+                enabled = !isLoading,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(52.dp),
@@ -305,20 +307,28 @@ fun AuthFormCard(
                     contentColor = Color.White
                 )
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Text(
-                        text = if (isRegisterMode) stringResource(Res.string.auth_btn_register) else stringResource(Res.string.auth_btn_sign_in),
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.White
+                if (isLoading) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(20.dp),
+                        color = Color.White,
+                        strokeWidth = 2.dp
                     )
-                    IconArrowForward(
-                        modifier = Modifier.size(16.dp),
-                        tint = Color.White
-                    )
+                } else {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = if (isRegisterMode) stringResource(Res.string.auth_btn_register) else stringResource(Res.string.auth_btn_sign_in),
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White
+                        )
+                        IconArrowForward(
+                            modifier = Modifier.size(16.dp),
+                            tint = Color.White
+                        )
+                    }
                 }
             }
 
