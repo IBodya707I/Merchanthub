@@ -64,6 +64,7 @@ fun OrdersAdaptiveScreen(
     val searchQuery = state.searchQuery
     val totalCount = state.totalCount
     val selectedOrder = state.selectedOrder
+    val savedOrderIds = state.savedOrderIds
 
     LaunchedEffect(viewModel) {
         viewModel.effect.collectLatest { effect ->
@@ -111,6 +112,7 @@ fun OrdersAdaptiveScreen(
                     pagingItems = pagingItems,
                     totalCount = totalCount,
                     selectedOrderId = if (!isSinglePane) selectedOrder?.id else null,
+                    savedOrderIds = savedOrderIds,
                     searchQuery = searchQuery,
                     onSearchChange = { query ->
                         viewModel.handleIntent(OrdersIntent.SearchQueryChanged(query))
@@ -130,6 +132,9 @@ fun OrdersAdaptiveScreen(
                     },
                     onConfirmAllPending = { pendingIds ->
                         viewModel.handleIntent(OrdersIntent.ConfirmAllPending(pendingIds))
+                    },
+                    onToggleSave = { order ->
+                        viewModel.handleIntent(OrdersIntent.ToggleSaveOrder(order))
                     },
                     isUk = isUk
                 )
@@ -164,6 +169,7 @@ private fun OrdersListPaneContent(
     pagingItems: LazyPagingItems<OrderItem>,
     totalCount: Int,
     selectedOrderId: String?,
+    savedOrderIds: Set<String>,
     searchQuery: String,
     onSearchChange: (String) -> Unit,
     onRefresh: () -> Unit,
@@ -171,6 +177,7 @@ private fun OrdersListPaneContent(
     onSelectOrder: (OrderItem) -> Unit,
     onQuickConfirm: (String) -> Unit,
     onConfirmAllPending: (List<String>) -> Unit,
+    onToggleSave: (OrderItem) -> Unit,
     isUk: Boolean
 ) {
     val loadedItems = pagingItems.itemSnapshotList.items
@@ -396,9 +403,11 @@ private fun OrdersListPaneContent(
                             OrderListCard(
                                 order = order,
                                 isSelected = order.id == selectedOrderId,
+                                isSaved = order.id in savedOrderIds,
                                 isUk = isUk,
                                 onClick = { onSelectOrder(order) },
-                                onQuickConfirm = { onQuickConfirm(order.id) }
+                                onQuickConfirm = { onQuickConfirm(order.id) },
+                                onToggleSave = { onToggleSave(order) }
                             )
                         }
                     }
@@ -492,9 +501,11 @@ private fun OrdersListPaneContent(
 private fun OrderListCard(
     order: OrderItem,
     isSelected: Boolean,
+    isSaved: Boolean,
     isUk: Boolean,
     onClick: () -> Unit,
-    onQuickConfirm: () -> Unit
+    onQuickConfirm: () -> Unit,
+    onToggleSave: () -> Unit
 ) {
     val borderColor = if (isSelected) MaterialTheme.colorScheme.primary else AppTheme.colors.cardBorder
     val borderWidth = if (isSelected) 1.5.dp else 1.dp
@@ -537,7 +548,26 @@ private fun OrderListCard(
                     )
                 }
 
-                OrderStatusPill(status = order.status, isUk = isUk)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    OrderStatusPill(status = order.status, isUk = isUk)
+                    Box(
+                        modifier = Modifier
+                            .size(30.dp)
+                            .clip(RoundedCornerShape(9.dp))
+                            .background(if (isSaved) AppTheme.colors.badgeBrandBg else AppTheme.colors.subCardBg)
+                            .clickable { onToggleSave() },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        IconBookmark(
+                            modifier = Modifier.size(15.dp),
+                            tint = if (isSaved) AppTheme.colors.primaryButton else MaterialTheme.colorScheme.onSurfaceVariant,
+                            filled = isSaved
+                        )
+                    }
+                }
             }
 
             Row(

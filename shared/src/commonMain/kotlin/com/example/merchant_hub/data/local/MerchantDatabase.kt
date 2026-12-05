@@ -1,0 +1,42 @@
+package com.example.merchant_hub.data.local
+
+import androidx.room3.ConstructedBy
+import androidx.room3.Database
+import androidx.room3.RoomDatabase
+import androidx.room3.RoomDatabaseConstructor
+import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import com.example.merchant_hub.data.local.dao.SavedOrderDao
+import com.example.merchant_hub.data.local.dao.SavedOrderDeliveryDao
+import com.example.merchant_hub.data.local.dao.SavedOrderItemDao
+import com.example.merchant_hub.data.local.entity.SavedOrderDeliveryEntity
+import com.example.merchant_hub.data.local.entity.SavedOrderEntity
+import com.example.merchant_hub.data.local.entity.SavedOrderItemEntity
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
+
+@Database(
+    entities = [
+        SavedOrderEntity::class,
+        SavedOrderDeliveryEntity::class,
+        SavedOrderItemEntity::class
+    ],
+    version = 1
+)
+@ConstructedBy(MerchantDatabaseConstructor::class)
+abstract class MerchantDatabase : RoomDatabase() {
+    abstract fun savedOrderDao(): SavedOrderDao
+    abstract fun savedOrderDeliveryDao(): SavedOrderDeliveryDao
+    abstract fun savedOrderItemDao(): SavedOrderItemDao
+}
+
+@Suppress("KotlinNoActualForExpect")
+expect object MerchantDatabaseConstructor : RoomDatabaseConstructor<MerchantDatabase> {
+    override fun initialize(): MerchantDatabase
+}
+
+fun getRoomDatabase(builder: RoomDatabase.Builder<MerchantDatabase>): MerchantDatabase {
+    return builder
+        .setDriver(BundledSQLiteDriver())
+        .setQueryCoroutineContext(Dispatchers.IO)
+        .build()
+}

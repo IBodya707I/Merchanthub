@@ -12,6 +12,7 @@ import com.example.merchant_hub.ui.home.mvi.HomeViewModel
 import com.example.merchant_hub.ui.main.MainShell
 import com.example.merchant_hub.ui.main.MainTab
 import com.example.merchant_hub.ui.orders.OrdersAdaptiveScreen
+import com.example.merchant_hub.ui.saved.SavedOrdersScreen
 import com.example.merchant_hub.ui.settings.SettingsScreen
 import kotlinx.coroutines.flow.collectLatest
 import org.koin.compose.viewmodel.koinViewModel
@@ -55,7 +56,7 @@ fun MerchantHomeScreen(
     }
 
     LaunchedEffect(selectedTab) {
-        if (selectedTab != MainTab.ORDERS) {
+        if (selectedTab != MainTab.ORDERS && selectedTab != MainTab.SAVED) {
             hideBottomBar = false
         }
     }
@@ -68,7 +69,7 @@ fun MerchantHomeScreen(
         onNewOrderClick = onNewOrderClick,
         isDarkMode = isDarkMode,
         onToggleDarkMode = onToggleDarkMode,
-        hideBottomBarOnCompact = hideBottomBar && selectedTab == MainTab.ORDERS
+        hideBottomBarOnCompact = hideBottomBar && (selectedTab == MainTab.ORDERS || selectedTab == MainTab.SAVED)
     ) { contentModifier ->
         when (selectedTab) {
             MainTab.DASHBOARD -> {
@@ -89,6 +90,14 @@ fun MerchantHomeScreen(
                 OrdersAdaptiveScreen(
                     initialOrderId = activeOrderId,
                     onNewOrderClick = onNewOrderClick,
+                    onDetailFullScreenChanged = { isFullScreen ->
+                        hideBottomBar = isFullScreen
+                    },
+                    modifier = contentModifier
+                )
+            }
+            MainTab.SAVED -> {
+                SavedOrdersScreen(
                     onDetailFullScreenChanged = { isFullScreen ->
                         hideBottomBar = isFullScreen
                     },
