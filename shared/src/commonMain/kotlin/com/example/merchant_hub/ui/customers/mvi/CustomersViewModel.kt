@@ -1,54 +1,47 @@
-package com.example.merchant_hub.ui.customers
+package com.example.merchant_hub.ui.customers.mvi
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.merchant_hub.domain.model.CustomerItem
-import com.example.merchant_hub.domain.model.CustomerTier
 import com.example.merchant_hub.domain.usecase.GetCustomersPageUseCase
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-
-data class CustomersUiState(
-    val customers: List<CustomerItem> = emptyList(),
-    val totalCustomersCount: Int = 0,
-    val activeBuyersCount: Int = 0,
-    val avgLtv: Double = 0.0,
-    val searchQuery: String = "",
-    val selectedTier: CustomerTier? = null,
-    val selectedCity: String? = null,
-    val isLoading: Boolean = true
-)
 
 class CustomersViewModel(
     private val getCustomersPageUseCase: GetCustomersPageUseCase
 ) : ViewModel() {
 
-    private val _state = MutableStateFlow(CustomersUiState())
+    private val _state = MutableStateFlow(CustomersState())
     val state = _state.asStateFlow()
 
+    private val _effect = Channel<CustomersEffect>(Channel.BUFFERED)
+    val effect = _effect.receiveAsFlow()
+
     init {
-        loadCustomers(updateStats = true)
+        handleIntent(CustomersIntent.Refresh)
     }
 
-    fun onSearchQueryChanged(query: String) {
-        _state.update { it.copy(searchQuery = query) }
-        loadCustomers(updateStats = false)
-    }
-
-    fun onTierSelected(tier: CustomerTier?) {
-        _state.update { it.copy(selectedTier = tier) }
-        loadCustomers(updateStats = false)
-    }
-
-    fun onCitySelected(city: String?) {
-        _state.update { it.copy(selectedCity = city) }
-        loadCustomers(updateStats = false)
-    }
-
-    fun refresh() {
-        loadCustomers(updateStats = true)
+    fun handleIntent(intent: CustomersIntent) {
+        when (intent) {
+            is CustomersIntent.SearchQueryChanged -> {
+                _state.update { it.copy(searchQuery = intent.query) }
+                loadCustomers(updateStats = false)
+            }
+            is CustomersIntent.TierSelected -> {
+                _state.update { it.copy(selectedTier = intent.tier) }
+                loadCustomers(updateStats = false)
+            }
+            is CustomersIntent.CitySelected -> {
+                _state.update { it.copy(selectedCity = intent.city) }
+                loadCustomers(updateStats = false)
+            }
+            CustomersIntent.Refresh -> {
+                loadCustomers(updateStats = true)
+            }
+        }
     }
 
     private fun loadCustomers(updateStats: Boolean) {
@@ -83,8 +76,11 @@ class CustomersViewModel(
                         )
                     }
                 }
-            }.onFailure {
+            }.onFailure { error ->
                 _state.update { it.copy(isLoading = false) }
+                error.message?.takeIf { it.isNotBlank() }?.let { message ->
+                    _effect.send(CustomersEffect.ShowError(message))
+                }
             }
         }
     }

@@ -6,10 +6,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.merchant_hub.core.localization.AppLanguage
 import com.example.merchant_hub.ui.customers.CustomersScreen
 import com.example.merchant_hub.ui.dashboard.DashboardScreen
+import com.example.merchant_hub.ui.home.mvi.HomeEffect
+import com.example.merchant_hub.ui.home.mvi.HomeIntent
+import com.example.merchant_hub.ui.home.mvi.HomeViewModel
 import com.example.merchant_hub.ui.main.MainShell
 import com.example.merchant_hub.ui.main.MainTab
 import com.example.merchant_hub.ui.orders.OrdersAdaptiveScreen
 import com.example.merchant_hub.ui.settings.SettingsScreen
+import kotlinx.coroutines.flow.collectLatest
 import org.koin.compose.viewmodel.koinViewModel
 
 @Composable
@@ -25,17 +29,27 @@ fun MerchantHomeScreen(
     viewModel: HomeViewModel = koinViewModel(),
     modifier: Modifier = Modifier
 ) {
-    val selectedTab by viewModel.selectedTab.collectAsStateWithLifecycle()
-    val activeOrderId by viewModel.activeOrderId.collectAsStateWithLifecycle()
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val selectedTab = state.selectedTab
+    val activeOrderId = state.activeOrderId
     var hideBottomBar by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
-        viewModel.checkOnboardingStatus()
+        viewModel.handleIntent(HomeIntent.CheckOnboardingStatus)
+    }
+
+    LaunchedEffect(viewModel) {
+        viewModel.effect.collectLatest { effect ->
+            when (effect) {
+                HomeEffect.NavigateToOnboarding -> onResetOnboarding()
+                HomeEffect.NavigateToAuth -> onLogout()
+            }
+        }
     }
 
     LaunchedEffect(initialOrderId) {
         if (initialOrderId != null) {
-            viewModel.openOrder(initialOrderId)
+            viewModel.handleIntent(HomeIntent.OpenOrder(initialOrderId))
             onInitialOrderConsumed()
         }
     }
@@ -49,7 +63,7 @@ fun MerchantHomeScreen(
     MainShell(
         selectedTab = selectedTab,
         onSelectTab = { tab ->
-            viewModel.selectTab(tab)
+            viewModel.handleIntent(HomeIntent.SelectTab(tab))
         },
         onNewOrderClick = onNewOrderClick,
         isDarkMode = isDarkMode,
@@ -61,10 +75,10 @@ fun MerchantHomeScreen(
                 DashboardScreen(
                     onNewOrderClick = onNewOrderClick,
                     onOpenOrders = {
-                        viewModel.selectTab(MainTab.ORDERS)
+                        viewModel.handleIntent(HomeIntent.SelectTab(MainTab.ORDERS))
                     },
                     onOrderClick = { orderId ->
-                        viewModel.openOrder(orderId)
+                        viewModel.handleIntent(HomeIntent.OpenOrder(orderId))
                     },
                     isDarkMode = isDarkMode,
                     onToggleDarkMode = onToggleDarkMode,
@@ -90,13 +104,10 @@ fun MerchantHomeScreen(
                     onToggleDarkMode = onToggleDarkMode,
                     onLanguageChange = onLanguageChange,
                     onResetOnboarding = {
-                        viewModel.resetOnboarding()
-                        onResetOnboarding()
+                        viewModel.handleIntent(HomeIntent.ResetOnboarding)
                     },
                     onLogout = {
-                        viewModel.logout {
-                            onLogout()
-                        }
+                        viewModel.handleIntent(HomeIntent.Logout)
                     },
                     modifier = contentModifier
                 )

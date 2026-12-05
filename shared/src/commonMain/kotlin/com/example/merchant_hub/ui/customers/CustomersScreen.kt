@@ -28,6 +28,8 @@ import com.example.merchant_hub.core.localization.LocalAppLanguage
 import com.example.merchant_hub.domain.model.CustomerItem
 import com.example.merchant_hub.domain.model.CustomerTier
 import com.example.merchant_hub.ui.common.*
+import com.example.merchant_hub.ui.customers.mvi.CustomersIntent
+import com.example.merchant_hub.ui.customers.mvi.CustomersViewModel
 import com.example.merchant_hub.ui.onboarding.components.IconTrendingUp
 import com.example.merchant_hub.ui.onboarding.components.IconUser
 import com.example.merchant_hub.ui.theme.*
@@ -213,7 +215,7 @@ fun CustomersScreen(
 
                     OutlinedTextField(
                         value = searchQuery,
-                        onValueChange = { viewModel.onSearchQueryChanged(it) },
+                        onValueChange = { viewModel.handleIntent(CustomersIntent.SearchQueryChanged(it)) },
                         placeholder = {
                             Text(
                                 text = if (isUk) "Пошук за ім'ям, email, телефоном..." else "Search by name, email, phone...",
@@ -243,22 +245,22 @@ fun CustomersScreen(
                         FilterPill(
                             label = if (isUk) "Всі ($totalCustomersCount)" else "All ($totalCustomersCount)",
                             isSelected = selectedTier == null,
-                            onClick = { viewModel.onTierSelected(null) }
+                            onClick = { viewModel.handleIntent(CustomersIntent.TierSelected(null)) }
                         )
                         FilterPill(
                             label = "VIP",
                             isSelected = selectedTier == CustomerTier.VIP,
-                            onClick = { viewModel.onTierSelected(CustomerTier.VIP) }
+                            onClick = { viewModel.handleIntent(CustomersIntent.TierSelected(CustomerTier.VIP)) }
                         )
                         FilterPill(
                             label = if (isUk) "Постійні" else "Regular",
                             isSelected = selectedTier == CustomerTier.REGULAR,
-                            onClick = { viewModel.onTierSelected(CustomerTier.REGULAR) }
+                            onClick = { viewModel.handleIntent(CustomersIntent.TierSelected(CustomerTier.REGULAR)) }
                         )
                         FilterPill(
                             label = if (isUk) "Нові" else "New",
                             isSelected = selectedTier == CustomerTier.NEW,
-                            onClick = { viewModel.onTierSelected(CustomerTier.NEW) }
+                            onClick = { viewModel.handleIntent(CustomersIntent.TierSelected(CustomerTier.NEW)) }
                         )
                     }
 
@@ -284,7 +286,7 @@ fun CustomersScreen(
                                         if (isSelected) AppTheme.colors.badgeBrandBorder else AppTheme.colors.cardBorder,
                                         RoundedCornerShape(10.dp)
                                     )
-                                    .clickable { viewModel.onCitySelected(cityKey) }
+                                    .clickable { viewModel.handleIntent(CustomersIntent.CitySelected(cityKey)) }
                                     .padding(horizontal = 10.dp, vertical = 6.dp)
                             )
                         }
