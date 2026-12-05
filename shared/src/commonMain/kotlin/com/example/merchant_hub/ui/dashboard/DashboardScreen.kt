@@ -42,6 +42,7 @@ import com.example.merchant_hub.ui.auth.components.IconSun
 import com.example.merchant_hub.ui.common.*
 import com.example.merchant_hub.ui.onboarding.components.IconBell
 import com.example.merchant_hub.ui.onboarding.components.IconRefresh
+import com.example.merchant_hub.ui.dashboard.mvi.DashboardIntent
 import com.example.merchant_hub.ui.dashboard.mvi.DashboardViewModel
 import com.example.merchant_hub.ui.onboarding.components.IconShoppingBag
 import com.example.merchant_hub.ui.onboarding.components.IconTrendingUp
@@ -65,6 +66,10 @@ fun DashboardScreen(
     val recentOrders = uiState.recentOrders
     val isLoading = uiState.isLoading
 
+    LaunchedEffect(Unit) {
+        viewModel.handleIntent(DashboardIntent.Refresh)
+    }
+
     val windowSizeClass = currentWindowAdaptiveInfo().windowSizeClass
     val isWide = windowSizeClass.isWidthAtLeastBreakpoint(840)
 
@@ -82,7 +87,8 @@ fun DashboardScreen(
             updatedAgo = summary?.updatedAgo ?: if (isUk) "Оновлено 1 хв тому" else "Updated 1m ago",
             showThemeToggle = !isWide,
             isDarkMode = isDarkMode,
-            onToggleDarkMode = onToggleDarkMode
+            onToggleDarkMode = onToggleDarkMode,
+            onRefresh = { viewModel.handleIntent(DashboardIntent.Refresh) }
         )
 
         val currentSummary = summary
@@ -149,6 +155,42 @@ fun DashboardScreen(
                     onClick = onOpenOrders
                 )
             }
+        } else {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(AppTheme.colors.cardBg)
+                    .border(1.dp, AppTheme.colors.cardBorder, RoundedCornerShape(20.dp))
+                    .padding(24.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Text(
+                        text = uiState.errorMessage ?: if (isUk) "Не вдалося завантажити дані дашборду" else "Failed to load dashboard data",
+                        color = if (AppTheme.colors.isDark) Red400 else Red500,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                    Button(
+                        onClick = { viewModel.handleIntent(DashboardIntent.Refresh) },
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = AppTheme.colors.primaryButton,
+                            contentColor = Color.White
+                        )
+                    ) {
+                        Text(
+                            text = if (isUk) "Повторити" else "Retry",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+            }
         }
     }
 }
@@ -160,7 +202,8 @@ private fun DashboardHeader(
     updatedAgo: String,
     showThemeToggle: Boolean,
     isDarkMode: Boolean,
-    onToggleDarkMode: (Boolean) -> Unit
+    onToggleDarkMode: (Boolean) -> Unit,
+    onRefresh: () -> Unit
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(
@@ -271,6 +314,10 @@ private fun DashboardHeader(
             }
 
             Row(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(10.dp))
+                    .clickable { onRefresh() }
+                    .padding(horizontal = 6.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(5.dp)
             ) {
