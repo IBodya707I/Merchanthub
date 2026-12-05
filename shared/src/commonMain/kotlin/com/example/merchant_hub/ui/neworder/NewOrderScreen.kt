@@ -24,8 +24,12 @@ import com.example.merchant_hub.core.localization.LocalAppLanguage
 import com.example.merchant_hub.domain.model.*
 import com.example.merchant_hub.ui.auth.components.IconLightning
 import com.example.merchant_hub.ui.common.*
+import com.example.merchant_hub.ui.neworder.mvi.NewOrderEffect
+import com.example.merchant_hub.ui.neworder.mvi.NewOrderIntent
+import com.example.merchant_hub.ui.neworder.mvi.NewOrderViewModel
 import com.example.merchant_hub.ui.onboarding.components.IconCoffee
 import com.example.merchant_hub.ui.theme.*
+import kotlinx.coroutines.flow.collectLatest
 import org.koin.compose.viewmodel.koinViewModel
 
 @Composable
@@ -37,6 +41,15 @@ fun NewOrderScreen(
 ) {
     val isUk = LocalAppLanguage.current == AppLanguage.UA
     val uiState by viewModel.state.collectAsStateWithLifecycle()
+
+    LaunchedEffect(viewModel) {
+        viewModel.effect.collectLatest { effect ->
+            when (effect) {
+                is NewOrderEffect.OrderCreated -> onOrderCreated(effect.orderId)
+                is NewOrderEffect.ShowError -> Unit
+            }
+        }
+    }
 
     val catalog = uiState.catalog
     val customers = uiState.customers
@@ -73,7 +86,7 @@ fun NewOrderScreen(
                 modifier = Modifier
                     .clip(RoundedCornerShape(8.dp))
                     .clickable {
-                        viewModel.resetDraft()
+                        viewModel.handleIntent(NewOrderIntent.ResetDraft)
                         onCancel()
                     }
                     .padding(horizontal = 6.dp, vertical = 4.dp)
@@ -93,7 +106,7 @@ fun NewOrderScreen(
                 fontWeight = FontWeight.SemiBold,
                 modifier = Modifier
                     .clip(RoundedCornerShape(8.dp))
-                    .clickable { viewModel.clearDraft() }
+                    .clickable { viewModel.handleIntent(NewOrderIntent.ClearDraft) }
                     .padding(horizontal = 6.dp, vertical = 4.dp)
             )
         }
@@ -231,7 +244,7 @@ fun NewOrderScreen(
                                 }
 
                                 OutlinedButton(
-                                    onClick = { viewModel.cycleCustomer() },
+                                    onClick = { viewModel.handleIntent(NewOrderIntent.CycleCustomer) },
                                     shape = RoundedCornerShape(10.dp),
                                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                                     border = BorderStroke(1.dp, AppTheme.colors.cardBorder)
@@ -347,7 +360,7 @@ fun NewOrderScreen(
                                     modifier = Modifier
                                         .size(30.dp)
                                         .clip(CircleShape)
-                                        .clickable { viewModel.removeLineItem(index) },
+                                        .clickable { viewModel.handleIntent(NewOrderIntent.RemoveLineItem(index)) },
                                     contentAlignment = Alignment.Center
                                 ) {
                                     IconTrash(modifier = Modifier.size(15.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -383,7 +396,7 @@ fun NewOrderScreen(
                                         fontWeight = FontWeight.Bold,
                                         modifier = Modifier
                                             .clip(CircleShape)
-                                            .clickable { viewModel.updateQuantity(index, -1) }
+                                            .clickable { viewModel.handleIntent(NewOrderIntent.UpdateQuantity(index, -1)) }
                                             .padding(horizontal = 8.dp, vertical = 2.dp)
                                     )
                                     Text(
@@ -400,7 +413,7 @@ fun NewOrderScreen(
                                         fontWeight = FontWeight.Bold,
                                         modifier = Modifier
                                             .clip(CircleShape)
-                                            .clickable { viewModel.updateQuantity(index, 1) }
+                                            .clickable { viewModel.handleIntent(NewOrderIntent.UpdateQuantity(index, 1)) }
                                             .padding(horizontal = 8.dp, vertical = 2.dp)
                                     )
                                 }
@@ -432,7 +445,7 @@ fun NewOrderScreen(
                 }
 
                 OutlinedButton(
-                    onClick = { viewModel.addNextCatalogProduct() },
+                    onClick = { viewModel.handleIntent(NewOrderIntent.AddNextCatalogProduct) },
                     enabled = catalog.isNotEmpty(),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -471,19 +484,19 @@ fun NewOrderScreen(
                     FulfillmentOptionCard(
                         label = "Nova Poshta",
                         isSelected = fulfillment == FulfillmentMethod.NOVA_POSHTA,
-                        onClick = { viewModel.onFulfillmentChange(FulfillmentMethod.NOVA_POSHTA) },
+                        onClick = { viewModel.handleIntent(NewOrderIntent.FulfillmentChanged(FulfillmentMethod.NOVA_POSHTA)) },
                         modifier = Modifier.weight(1f)
                     )
                     FulfillmentOptionCard(
                         label = if (isUk) "Кур'єр" else "Courier",
                         isSelected = fulfillment == FulfillmentMethod.COURIER,
-                        onClick = { viewModel.onFulfillmentChange(FulfillmentMethod.COURIER) },
+                        onClick = { viewModel.handleIntent(NewOrderIntent.FulfillmentChanged(FulfillmentMethod.COURIER)) },
                         modifier = Modifier.weight(1f)
                     )
                     FulfillmentOptionCard(
                         label = if (isUk) "Самовивіз" else "Self-Pickup",
                         isSelected = fulfillment == FulfillmentMethod.SELF_PICKUP,
-                        onClick = { viewModel.onFulfillmentChange(FulfillmentMethod.SELF_PICKUP) },
+                        onClick = { viewModel.handleIntent(NewOrderIntent.FulfillmentChanged(FulfillmentMethod.SELF_PICKUP)) },
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -505,14 +518,14 @@ fun NewOrderScreen(
                         )
                         OutlinedTextField(
                             value = destination,
-                            onValueChange = { viewModel.onDestinationChange(it) },
+                            onValueChange = { viewModel.handleIntent(NewOrderIntent.DestinationChanged(it)) },
                             singleLine = true,
                             shape = RoundedCornerShape(12.dp),
                             modifier = Modifier.fillMaxWidth()
                         )
                         OutlinedTextField(
                             value = notes,
-                            onValueChange = { viewModel.onNotesChange(it) },
+                            onValueChange = { viewModel.handleIntent(NewOrderIntent.NotesChanged(it)) },
                             placeholder = {
                                 Text(
                                     text = if (isUk) "Внутрішні нотатки (напр. зателефонувати перед пакуванням)" else "Internal merchant notes...",
@@ -581,7 +594,7 @@ fun NewOrderScreen(
                 }
 
                 Button(
-                    onClick = { viewModel.submitOrder(onOrderCreated) },
+                    onClick = { viewModel.handleIntent(NewOrderIntent.SubmitOrder) },
                     enabled = lineItems.isNotEmpty() && selectedCustomer != null && !isSubmitting,
                     modifier = Modifier
                         .fillMaxWidth()

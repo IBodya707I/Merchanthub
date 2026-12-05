@@ -1,38 +1,41 @@
-package com.example.merchant_hub.ui.dashboard
+package com.example.merchant_hub.ui.dashboard.mvi
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.merchant_hub.domain.model.DashboardSummary
-import com.example.merchant_hub.domain.model.OrderItem
 import com.example.merchant_hub.domain.usecase.GetDashboardSummaryUseCase
 import com.example.merchant_hub.domain.usecase.GetOrdersPageUseCase
 import kotlinx.coroutines.async
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-
-data class DashboardUiState(
-    val summary: DashboardSummary? = null,
-    val recentOrders: List<OrderItem> = emptyList(),
-    val isLoading: Boolean = true,
-    val errorMessage: String? = null
-)
 
 class DashboardViewModel(
     private val getDashboardSummaryUseCase: GetDashboardSummaryUseCase,
     private val getOrdersPageUseCase: GetOrdersPageUseCase
 ) : ViewModel() {
 
-    private val _state = MutableStateFlow(DashboardUiState())
+    private val _state = MutableStateFlow(DashboardState())
     val state = _state.asStateFlow()
 
+    private val _effect = Channel<DashboardEffect>(Channel.BUFFERED)
+    val effect = _effect.receiveAsFlow()
+
     init {
-        loadDashboard()
+        handleIntent(DashboardIntent.LoadDashboard)
     }
 
-    fun loadDashboard() {
+    fun handleIntent(intent: DashboardIntent) {
+        when (intent) {
+            DashboardIntent.LoadDashboard,
+            DashboardIntent.Refresh -> loadDashboard()
+        }
+    }
+
+    private fun loadDashboard() {
         viewModelScope.launch {
             _state.update { it.copy(isLoading = it.summary == null, errorMessage = null) }
             coroutineScope {
@@ -41,15 +44,20 @@ class DashboardViewModel(
 
                 val summaryResult = summaryDeferred.await()
                 val ordersResult = ordersDeferred.await()
+                val errorMessage = summaryResult.exceptionOrNull()?.message
+                    ?: ordersResult.exceptionOrNull()?.message
 
                 _state.update { current ->
                     current.copy(
                         summary = summaryResult.getOrNull() ?: current.summary,
                         recentOrders = ordersResult.getOrNull()?.items ?: current.recentOrders,
                         isLoading = false,
-                        errorMessage = summaryResult.exceptionOrNull()?.message
-                            ?: ordersResult.exceptionOrNull()?.message
+                        errorMessage = errorMessage
                     )
+                }
+
+                if (!errorMessage.isNullOrBlank()) {
+                    _effect.send(DashboardEffect.ShowError(errorMessage))
                 }
             }
         }

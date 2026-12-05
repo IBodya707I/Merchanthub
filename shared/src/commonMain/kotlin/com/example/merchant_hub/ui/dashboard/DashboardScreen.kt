@@ -42,6 +42,7 @@ import com.example.merchant_hub.ui.auth.components.IconSun
 import com.example.merchant_hub.ui.common.*
 import com.example.merchant_hub.ui.onboarding.components.IconBell
 import com.example.merchant_hub.ui.onboarding.components.IconRefresh
+import com.example.merchant_hub.ui.dashboard.mvi.DashboardViewModel
 import com.example.merchant_hub.ui.onboarding.components.IconShoppingBag
 import com.example.merchant_hub.ui.onboarding.components.IconTrendingUp
 import com.example.merchant_hub.ui.onboarding.components.PulsingStatusDot

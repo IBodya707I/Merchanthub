@@ -14,12 +14,12 @@ import com.example.merchant_hub.domain.repository.MerchantRepository
 import com.example.merchant_hub.domain.repository.OnboardingRepository
 import com.example.merchant_hub.domain.usecase.*
 import com.example.merchant_hub.ui.auth.mvi.AuthViewModel
-import com.example.merchant_hub.ui.customers.CustomersViewModel
-import com.example.merchant_hub.ui.dashboard.DashboardViewModel
-import com.example.merchant_hub.ui.home.HomeViewModel
-import com.example.merchant_hub.ui.neworder.NewOrderViewModel
+import com.example.merchant_hub.ui.customers.mvi.CustomersViewModel
+import com.example.merchant_hub.ui.dashboard.mvi.DashboardViewModel
+import com.example.merchant_hub.ui.home.mvi.HomeViewModel
+import com.example.merchant_hub.ui.neworder.mvi.NewOrderViewModel
 import com.example.merchant_hub.ui.onboarding.mvi.OnboardingViewModel
-import com.example.merchant_hub.ui.orders.OrdersViewModel
+import com.example.merchant_hub.ui.orders.mvi.OrdersViewModel
 import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.module
 

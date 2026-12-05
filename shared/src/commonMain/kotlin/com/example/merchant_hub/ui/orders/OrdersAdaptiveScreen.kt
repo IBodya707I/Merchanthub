@@ -38,7 +38,11 @@ import com.example.merchant_hub.ui.common.*
 import com.example.merchant_hub.ui.dashboard.OrderStatusPill
 import com.example.merchant_hub.ui.onboarding.components.IconHeadphones
 import com.example.merchant_hub.ui.onboarding.components.IconRefresh
+import com.example.merchant_hub.ui.orders.mvi.OrdersEffect
+import com.example.merchant_hub.ui.orders.mvi.OrdersIntent
+import com.example.merchant_hub.ui.orders.mvi.OrdersViewModel
 import com.example.merchant_hub.ui.theme.*
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -56,13 +60,23 @@ fun OrdersAdaptiveScreen(
     val navigator = rememberListDetailPaneScaffoldNavigator<String>()
 
     val pagingItems = viewModel.ordersFlow.collectAsLazyPagingItems()
-    val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
-    val totalCount by viewModel.totalCount.collectAsStateWithLifecycle()
-    val selectedOrder by viewModel.selectedOrder.collectAsStateWithLifecycle()
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val searchQuery = state.searchQuery
+    val totalCount = state.totalCount
+    val selectedOrder = state.selectedOrder
+
+    LaunchedEffect(viewModel) {
+        viewModel.effect.collectLatest { effect ->
+            when (effect) {
+                OrdersEffect.RefreshOrders -> pagingItems.refresh()
+                is OrdersEffect.ShowError -> Unit
+            }
+        }
+    }
 
     LaunchedEffect(initialOrderId) {
         if (initialOrderId != null) {
-            viewModel.selectOrder(initialOrderId)
+            viewModel.handleIntent(OrdersIntent.SelectOrder(initialOrderId))
             navigator.navigateTo(ListDetailPaneScaffoldRole.Detail, initialOrderId)
         }
     }
@@ -71,7 +85,7 @@ fun OrdersAdaptiveScreen(
         if (selectedOrder == null && pagingItems.itemCount > 0) {
             val first = pagingItems[0]
             if (first != null) {
-                viewModel.selectOrder(first.id, first)
+                viewModel.handleIntent(OrdersIntent.SelectOrder(first.id, first))
             }
         }
     }
@@ -99,27 +113,23 @@ fun OrdersAdaptiveScreen(
                     selectedOrderId = if (!isSinglePane) selectedOrder?.id else null,
                     searchQuery = searchQuery,
                     onSearchChange = { query ->
-                        viewModel.onSearchQueryChanged(query)
+                        viewModel.handleIntent(OrdersIntent.SearchQueryChanged(query))
                     },
                     onRefresh = {
                         pagingItems.refresh()
                     },
                     onNewOrderClick = onNewOrderClick,
                     onSelectOrder = { order ->
-                        viewModel.selectOrder(order.id, order)
+                        viewModel.handleIntent(OrdersIntent.SelectOrder(order.id, order))
                         coroutineScope.launch {
                             navigator.navigateTo(ListDetailPaneScaffoldRole.Detail, order.id)
                         }
                     },
                     onQuickConfirm = { orderId ->
-                        viewModel.updateOrderStatus(orderId, OrderStatus.CONFIRMED) {
-                            pagingItems.refresh()
-                        }
+                        viewModel.handleIntent(OrdersIntent.UpdateOrderStatus(orderId, OrderStatus.CONFIRMED))
                     },
                     onConfirmAllPending = { pendingIds ->
-                        viewModel.confirmAllPending(pendingIds) {
-                            pagingItems.refresh()
-                        }
+                        viewModel.handleIntent(OrdersIntent.ConfirmAllPending(pendingIds))
                     },
                     isUk = isUk
                 )
@@ -138,14 +148,10 @@ fun OrdersAdaptiveScreen(
                         }
                     },
                     onConfirmOrder = { orderId ->
-                        viewModel.updateOrderStatus(orderId, OrderStatus.CONFIRMED) {
-                            pagingItems.refresh()
-                        }
+                        viewModel.handleIntent(OrdersIntent.UpdateOrderStatus(orderId, OrderStatus.CONFIRMED))
                     },
                     onCancelOrder = { orderId ->
-                        viewModel.updateOrderStatus(orderId, OrderStatus.CANCELLED) {
-                            pagingItems.refresh()
-                        }
+                        viewModel.handleIntent(OrdersIntent.UpdateOrderStatus(orderId, OrderStatus.CANCELLED))
                     }
                 )
             }

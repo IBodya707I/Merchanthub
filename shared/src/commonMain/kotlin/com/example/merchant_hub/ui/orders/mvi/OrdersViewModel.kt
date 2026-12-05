@@ -1,4 +1,4 @@
-package com.example.merchant_hub.ui.orders
+package com.example.merchant_hub.ui.orders.mvi
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -11,7 +11,9 @@ import com.example.merchant_hub.domain.model.OrderStatus
 import com.example.merchant_hub.domain.usecase.GetOrderDetailsUseCase
 import com.example.merchant_hub.domain.usecase.GetOrdersPageUseCase
 import com.example.merchant_hub.domain.usecase.UpdateOrderStatusUseCase
+import com.example.merchant_hub.ui.orders.OrdersPagingSource
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 
@@ -21,17 +23,16 @@ class OrdersViewModel(
     private val updateOrderStatusUseCase: UpdateOrderStatusUseCase
 ) : ViewModel() {
 
-    private val _searchQuery = MutableStateFlow("")
-    val searchQuery = _searchQuery.asStateFlow()
+    private val _state = MutableStateFlow(OrdersState())
+    val state = _state.asStateFlow()
 
-    private val _totalCount = MutableStateFlow(0)
-    val totalCount = _totalCount.asStateFlow()
-
-    private val _selectedOrder = MutableStateFlow<OrderItem?>(null)
-    val selectedOrder = _selectedOrder.asStateFlow()
+    private val _effect = Channel<OrdersEffect>(Channel.BUFFERED)
+    val effect = _effect.receiveAsFlow()
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    val ordersFlow: Flow<PagingData<OrderItem>> = _searchQuery
+    val ordersFlow: Flow<PagingData<OrderItem>> = _state
+        .map { it.searchQuery }
+        .distinctUntilChanged()
         .flatMapLatest { query ->
             Pager(
                 config = PagingConfig(
@@ -44,51 +45,64 @@ class OrdersViewModel(
                     OrdersPagingSource(
                         getOrdersPageUseCase = getOrdersPageUseCase,
                         query = query,
-                        onTotalCountLoaded = { count -> _totalCount.value = count }
+                        onTotalCountLoaded = { count ->
+                            _state.update { it.copy(totalCount = count) }
+                        }
                     )
                 }
             ).flow
         }
         .cachedIn(viewModelScope)
 
-    fun onSearchQueryChanged(query: String) {
-        _searchQuery.value = query
+    fun handleIntent(intent: OrdersIntent) {
+        when (intent) {
+            is OrdersIntent.SearchQueryChanged -> {
+                _state.update { it.copy(searchQuery = intent.query) }
+            }
+            is OrdersIntent.SelectOrder -> selectOrder(intent.orderId, intent.fallback)
+            is OrdersIntent.UpdateOrderStatus -> updateOrderStatus(intent.orderId, intent.newStatus)
+            is OrdersIntent.ConfirmAllPending -> confirmAllPending(intent.pendingIds)
+        }
     }
 
-    fun selectOrder(orderId: String, fallback: OrderItem? = null) {
+    private fun selectOrder(orderId: String, fallback: OrderItem?) {
         if (fallback != null) {
-            _selectedOrder.value = fallback
+            _state.update { it.copy(selectedOrder = fallback) }
         }
         viewModelScope.launch {
             getOrderDetailsUseCase(orderId).onSuccess { full ->
                 if (full != null) {
-                    _selectedOrder.value = full
+                    _state.update { it.copy(selectedOrder = full) }
                 }
             }
         }
     }
 
-    fun updateOrderStatus(orderId: String, newStatus: OrderStatus, onSuccess: () -> Unit) {
+    private fun updateOrderStatus(orderId: String, newStatus: OrderStatus) {
         viewModelScope.launch {
             updateOrderStatusUseCase(orderId, newStatus).onSuccess { updated ->
-                if (updated != null && _selectedOrder.value?.id == updated.id) {
-                    _selectedOrder.value = updated
+                if (updated != null && _state.value.selectedOrder?.id == updated.id) {
+                    _state.update { it.copy(selectedOrder = updated) }
                 }
-                onSuccess()
+                _effect.send(OrdersEffect.RefreshOrders)
+            }.onFailure { error ->
+                error.message?.takeIf { it.isNotBlank() }?.let { message ->
+                    _effect.send(OrdersEffect.ShowError(message))
+                }
             }
         }
     }
 
-    fun confirmAllPending(pendingIds: List<String>, onSuccess: () -> Unit) {
+    private fun confirmAllPending(pendingIds: List<String>) {
         viewModelScope.launch {
             pendingIds.forEach { pid ->
                 updateOrderStatusUseCase(pid, OrderStatus.CONFIRMED).onSuccess { updated ->
-                    if (updated != null && _selectedOrder.value?.id == updated.id) {
-                        _selectedOrder.value = updated
+                    if (updated != null && _state.value.selectedOrder?.id == updated.id) {
+                        _state.update { it.copy(selectedOrder = updated) }
                     }
                 }
             }
-            onSuccess()
+            _effect.send(OrdersEffect.RefreshOrders)
         }
     }
 }
