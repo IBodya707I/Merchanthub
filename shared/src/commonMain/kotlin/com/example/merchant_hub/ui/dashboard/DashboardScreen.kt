@@ -62,6 +62,7 @@ fun DashboardScreen(
     onNewOrderClick: () -> Unit,
     onOpenOrders: () -> Unit,
     onOrderClick: (String) -> Unit,
+    onOpenPendingOrders: () -> Unit = onOpenOrders,
     onOpenSaved: (() -> Unit)? = null,
     isDarkMode: Boolean = AppTheme.colors.isDark,
     onToggleDarkMode: (Boolean) -> Unit = {},
@@ -155,7 +156,7 @@ fun DashboardScreen(
                         )
                         CourierPickupCard(
                             subtitle = currentSummary.courierPickupInfo,
-                            onClick = onOpenOrders
+                            onClick = onOpenPendingOrders
                         )
                     }
                 }
@@ -177,7 +178,7 @@ fun DashboardScreen(
                 )
                 CourierPickupCard(
                     subtitle = currentSummary.courierPickupInfo,
-                    onClick = onOpenOrders
+                    onClick = onOpenPendingOrders
                 )
             }
         } else {

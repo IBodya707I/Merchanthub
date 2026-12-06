@@ -162,35 +162,73 @@ class MerchantRepositoryImpl(
         }
     }
 
-    override suspend fun getOrdersPage(page: Int, size: Int, query: String): Result<PaginatedResponse<OrderItem>> {
+    override suspend fun getOrdersPage(
+        page: Int,
+        size: Int,
+        query: String,
+        statusFilter: OrderStatus?
+    ): Result<PaginatedResponse<OrderItem>> {
         return runCatching {
             coroutineScope {
                 val customersDeferred = async {
                     runCatching { apiService.getCustomers(storeId) }.getOrDefault(emptyList())
                 }
-                val pagedDeferred = async {
-                    apiService.getOrdersPaged(
-                        storeId = storeId,
+
+                if (statusFilter == OrderStatus.CONFIRMED) {
+                    val pagedDeferred = async {
+                        apiService.getOrdersPaged(
+                            storeId = storeId,
+                            page = 1,
+                            pageSize = 100,
+                            search = query.takeIf { it.isNotBlank() },
+                            status = null
+                        )
+                    }
+                    val customersMap = customersDeferred.await().associateBy { it.id }
+                    val filtered = pagedDeferred.await().items
+                        .map { dto -> mapOrder(dto, customersMap[dto.customerId]) }
+                        .filter { it.status == OrderStatus.CONFIRMED }
+                    val fromIndex = ((page - 1) * size).coerceAtMost(filtered.size)
+                    val toIndex = (fromIndex + size).coerceAtMost(filtered.size)
+                    PaginatedResponse(
+                        items = filtered.subList(fromIndex, toIndex),
                         page = page,
                         pageSize = size,
-                        search = query.takeIf { it.isNotBlank() }
+                        totalCount = filtered.size,
+                        hasMore = toIndex < filtered.size
+                    )
+                } else {
+                    val backendStatus = when (statusFilter) {
+                        OrderStatus.PENDING -> "Submitted"
+                        OrderStatus.SHIPPED -> "Shipped"
+                        OrderStatus.CANCELLED -> "Cancelled"
+                        OrderStatus.CONFIRMED, null -> null
+                    }
+                    val pagedDeferred = async {
+                        apiService.getOrdersPaged(
+                            storeId = storeId,
+                            page = page,
+                            pageSize = size,
+                            search = query.takeIf { it.isNotBlank() },
+                            status = backendStatus
+                        )
+                    }
+
+                    val customersMap = customersDeferred.await().associateBy { it.id }
+                    val paged = pagedDeferred.await()
+
+                    val mapped = paged.items.map { dto ->
+                        mapOrder(dto, customersMap[dto.customerId])
+                    }
+
+                    PaginatedResponse(
+                        items = mapped,
+                        page = paged.page,
+                        pageSize = paged.pageSize,
+                        totalCount = paged.totalCount,
+                        hasMore = paged.hasNext
                     )
                 }
-
-                val customersMap = customersDeferred.await().associateBy { it.id }
-                val paged = pagedDeferred.await()
-
-                val mapped = paged.items.map { dto ->
-                    mapOrder(dto, customersMap[dto.customerId])
-                }
-
-                PaginatedResponse(
-                    items = mapped,
-                    page = paged.page,
-                    pageSize = paged.pageSize,
-                    totalCount = paged.totalCount,
-                    hasMore = paged.hasNext
-                )
             }
         }
     }

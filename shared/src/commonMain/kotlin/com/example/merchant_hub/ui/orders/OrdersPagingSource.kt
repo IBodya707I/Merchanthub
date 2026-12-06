@@ -3,11 +3,13 @@ package com.example.merchant_hub.ui.orders
 import androidx.paging.PagingSource
 import androidx.paging.PagingState
 import com.example.merchant_hub.domain.model.OrderItem
+import com.example.merchant_hub.domain.model.OrderStatus
 import com.example.merchant_hub.domain.usecase.GetOrdersPageUseCase
 
 class OrdersPagingSource(
     private val getOrdersPageUseCase: GetOrdersPageUseCase,
     private val query: String,
+    private val statusFilter: OrderStatus?,
     private val onTotalCountLoaded: (Int) -> Unit
 ) : PagingSource<Int, OrderItem>() {
 
@@ -16,7 +18,8 @@ class OrdersPagingSource(
         return getOrdersPageUseCase(
             page = page,
             size = params.loadSize,
-            query = query
+            query = query,
+            statusFilter = statusFilter
         ).fold(
             onSuccess = { response ->
                 onTotalCountLoaded(response.totalCount)
