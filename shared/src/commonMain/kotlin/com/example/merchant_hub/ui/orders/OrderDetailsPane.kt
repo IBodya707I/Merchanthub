@@ -38,6 +38,7 @@ fun OrderDetailsPane(
     onBack: () -> Unit,
     onConfirmOrder: (String) -> Unit,
     onCancelOrder: (String) -> Unit,
+    onShipOrder: (String) -> Unit = {},
     showActions: Boolean = true,
     modifier: Modifier = Modifier
 ) {
@@ -186,6 +187,30 @@ fun OrderDetailsPane(
                             IconCheckCircle(modifier = Modifier.size(17.dp), tint = Color.White)
                             Text(
                                 text = if (isUk) "Підтвердити і зарезервувати" else "Confirm Order & Reserve Stock",
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                } else if (order.status == OrderStatus.CONFIRMED) {
+                    Button(
+                        onClick = { onShipOrder(order.id) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = AppTheme.colors.primaryButton,
+                            contentColor = Color.White
+                        )
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            IconCheckCircle(modifier = Modifier.size(17.dp), tint = Color.White)
+                            Text(
+                                text = if (isUk) "Позначити як відправлено" else "Mark as Shipped",
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.Bold
                             )

@@ -103,7 +103,11 @@ class MerchantRepositoryImpl(
                 val avgCheck = if (activeMonthlyOrders.isNotEmpty()) monthlyRevenue / activeMonthlyOrders.size else 0.0
                 val pendingCount = periodAllOrders.count { it.status.equals("Submitted", ignoreCase = true) }
                 val completedCount = periodAllOrders.count {
-                    it.status.equals("Paid", ignoreCase = true) || it.status.equals("Shipped", ignoreCase = true)
+                    it.status.equals("Paid", ignoreCase = true) ||
+                        it.status.equals("Confirmed", ignoreCase = true) ||
+                        it.status.equals("Approved", ignoreCase = true) ||
+                        it.status.equals("Shipped", ignoreCase = true) ||
+                        it.status.equals("Delivered", ignoreCase = true)
                 }
                 val completedPct = if (periodAllOrders.isNotEmpty()) ((completedCount * 100.0) / periodAllOrders.size).roundToInt() else 100
                 val minPlan = when (period) {
@@ -206,6 +210,8 @@ class MerchantRepositoryImpl(
             val current = apiService.getOrderById(id, storeId) ?: return@runCatching null
             if (newStatus == OrderStatus.CONFIRMED && current.status.equals("Submitted", ignoreCase = true)) {
                 runCatching {
+                    apiService.approveOrder(id, storeId)
+                }.recoverCatching {
                     apiService.payOrder(id, storeId)
                 }.onFailure {
                     apiService.changeOrderStatus(
@@ -213,7 +219,7 @@ class MerchantRepositoryImpl(
                         request = ChangeOrderStatusApiDto(
                             storeId = storeId,
                             expectedVersion = current.version,
-                            newStatus = "Paid",
+                            newStatus = "Confirmed",
                             changedBy = "merchant",
                             comment = "Confirmed via Merchant Hub"
                         )
@@ -222,7 +228,7 @@ class MerchantRepositoryImpl(
             } else {
                 val backendStatus = when (newStatus) {
                     OrderStatus.PENDING -> "Submitted"
-                    OrderStatus.CONFIRMED -> "Paid"
+                    OrderStatus.CONFIRMED -> "Confirmed"
                     OrderStatus.SHIPPED -> "Shipped"
                     OrderStatus.CANCELLED -> "Cancelled"
                 }
@@ -376,7 +382,7 @@ class MerchantRepositoryImpl(
     ): OrderItem {
         val status = when (dto.status?.lowercase()) {
             "submitted" -> OrderStatus.PENDING
-            "paid", "confirmed" -> OrderStatus.CONFIRMED
+            "paid", "confirmed", "approved" -> OrderStatus.CONFIRMED
             "shipped", "delivered" -> OrderStatus.SHIPPED
             "cancelled" -> OrderStatus.CANCELLED
             else -> OrderStatus.PENDING
