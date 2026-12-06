@@ -22,5 +22,6 @@ sealed interface OrdersIntent {
 
 sealed interface OrdersEffect {
     data object RefreshOrders : OrdersEffect
+    data object ShowStatusUpdated : OrdersEffect
     data class ShowError(val message: String) : OrdersEffect
 }

@@ -13,6 +13,7 @@ import com.example.merchant_hub.domain.usecase.GetOrdersPageUseCase
 import com.example.merchant_hub.domain.usecase.ObserveSavedOrderIdsUseCase
 import com.example.merchant_hub.domain.usecase.ToggleSaveOrderUseCase
 import com.example.merchant_hub.domain.usecase.UpdateOrderStatusUseCase
+import com.example.merchant_hub.domain.usecase.UpsertSavedOrderUseCase
 import com.example.merchant_hub.ui.orders.OrdersPagingSource
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
@@ -24,7 +25,8 @@ class OrdersViewModel(
     private val getOrderDetailsUseCase: GetOrderDetailsUseCase,
     private val updateOrderStatusUseCase: UpdateOrderStatusUseCase,
     private val observeSavedOrderIdsUseCase: ObserveSavedOrderIdsUseCase,
-    private val toggleSaveOrderUseCase: ToggleSaveOrderUseCase
+    private val toggleSaveOrderUseCase: ToggleSaveOrderUseCase,
+    private val upsertSavedOrderUseCase: UpsertSavedOrderUseCase
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(OrdersState())
@@ -111,6 +113,10 @@ class OrdersViewModel(
                 if (updated != null && _state.value.selectedOrder?.id == updated.id) {
                     _state.update { it.copy(selectedOrder = updated) }
                 }
+                if (updated != null && updated.id in _state.value.savedOrderIds) {
+                    upsertSavedOrderUseCase(updated)
+                }
+                _effect.send(OrdersEffect.ShowStatusUpdated)
                 _effect.send(OrdersEffect.RefreshOrders)
             }.onFailure { error ->
                 error.message?.takeIf { it.isNotBlank() }?.let { message ->
@@ -126,6 +132,9 @@ class OrdersViewModel(
                 updateOrderStatusUseCase(pid, OrderStatus.CONFIRMED).onSuccess { updated ->
                     if (updated != null && _state.value.selectedOrder?.id == updated.id) {
                         _state.update { it.copy(selectedOrder = updated) }
+                    }
+                    if (updated != null && updated.id in _state.value.savedOrderIds) {
+                        upsertSavedOrderUseCase(updated)
                     }
                 }
             }
