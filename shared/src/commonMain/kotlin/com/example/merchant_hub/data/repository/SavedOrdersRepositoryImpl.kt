@@ -37,42 +37,52 @@ class SavedOrdersRepositoryImpl(
                 savedOrderDao.deleteById(order.id)
                 false
             } else {
-                savedOrderDao.insert(
-                    SavedOrderEntity(
-                        id = order.id,
-                        orderCode = order.orderNumber,
-                        status = order.status.name,
-                        totalAmount = order.totalAmount,
-                        customerName = order.customerName,
-                        customerPhone = order.customerPhone,
-                        isVip = order.isVip,
-                        createdAt = order.timeAgo,
-                        version = order.version
-                    )
-                )
-                savedOrderDeliveryDao.insert(
-                    SavedOrderDeliveryEntity(
-                        orderId = order.id,
-                        deliveryProvider = order.deliveryProvider,
-                        addressFull = "${order.deliveryBranch} | ${order.deliveryAddress}"
-                    )
-                )
-                if (order.items.isNotEmpty()) {
-                    savedOrderItemDao.insertAll(
-                        order.items.map { item ->
-                            SavedOrderItemEntity(
-                                orderId = order.id,
-                                productId = item.productId,
-                                sku = item.sku,
-                                productName = item.name,
-                                unitPrice = item.unitPrice,
-                                quantity = item.quantity
-                            )
-                        }
-                    )
-                }
+                saveOrderToLocalDb(order)
                 true
             }
+        }
+    }
+
+    override suspend fun upsertSavedOrder(order: OrderItem): Result<Unit> {
+        return runCatching {
+            saveOrderToLocalDb(order)
+        }
+    }
+
+    private suspend fun saveOrderToLocalDb(order: OrderItem) {
+        savedOrderDao.insert(
+            SavedOrderEntity(
+                id = order.id,
+                orderCode = order.orderNumber,
+                status = order.status.name,
+                totalAmount = order.totalAmount,
+                customerName = order.customerName,
+                customerPhone = order.customerPhone,
+                isVip = order.isVip,
+                createdAt = order.timeAgo,
+                version = order.version
+            )
+        )
+        savedOrderDeliveryDao.insert(
+            SavedOrderDeliveryEntity(
+                orderId = order.id,
+                deliveryProvider = order.deliveryProvider,
+                addressFull = "${order.deliveryBranch} | ${order.deliveryAddress}"
+            )
+        )
+        if (order.items.isNotEmpty()) {
+            savedOrderItemDao.insertAll(
+                order.items.map { item ->
+                    SavedOrderItemEntity(
+                        orderId = order.id,
+                        productId = item.productId,
+                        sku = item.sku,
+                        productName = item.name,
+                        unitPrice = item.unitPrice,
+                        quantity = item.quantity
+                    )
+                }
+            )
         }
     }
 
