@@ -9,9 +9,11 @@ fun initPlatformContext(context: Context) {
     appContext = context.applicationContext
 }
 
+fun requirePlatformContext(): Context =
+    requireNotNull(appContext) { "Platform context is not initialized" }
+
 actual val gatewayBaseUrl: String = "http://10.0.2.2:5000"
 
 actual fun createKSafe(): KSafe {
-    val ctx = requireNotNull(appContext) { "Platform context is not initialized" }
-    return KSafe(ctx)
+    return KSafe(requirePlatformContext())
 }

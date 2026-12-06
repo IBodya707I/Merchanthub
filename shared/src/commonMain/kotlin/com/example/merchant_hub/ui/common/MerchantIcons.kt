@@ -10,6 +10,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
 
 @Composable
@@ -250,5 +251,27 @@ fun IconCheckCircle(modifier: Modifier = Modifier, tint: Color) {
             lineTo(w * 0.68f, h * 0.38f)
         }
         drawPath(check, tint, style = stroke)
+    }
+}
+
+@Composable
+fun IconBookmark(modifier: Modifier = Modifier, tint: Color, filled: Boolean = false) {
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        val sw = size.minDimension * 0.095f
+        val path = Path().apply {
+            moveTo(w * 0.24f, h * 0.16f)
+            lineTo(w * 0.76f, h * 0.16f)
+            lineTo(w * 0.76f, h * 0.86f)
+            lineTo(w * 0.50f, h * 0.67f)
+            lineTo(w * 0.24f, h * 0.86f)
+            close()
+        }
+        if (filled) {
+            drawPath(path, tint, style = Fill)
+        } else {
+            drawPath(path, tint, style = Stroke(sw, cap = StrokeCap.Round, join = StrokeJoin.Round))
+        }
     }
 }

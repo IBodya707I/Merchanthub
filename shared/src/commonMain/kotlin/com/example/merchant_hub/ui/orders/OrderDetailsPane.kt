@@ -38,6 +38,7 @@ fun OrderDetailsPane(
     onBack: () -> Unit,
     onConfirmOrder: (String) -> Unit,
     onCancelOrder: (String) -> Unit,
+    showActions: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     val isUk = LocalAppLanguage.current == AppLanguage.UA
@@ -156,82 +157,84 @@ fun OrderDetailsPane(
             FinancialSummaryCard(order = order, isUk = isUk)
         }
 
-        HorizontalDivider(color = AppTheme.colors.cardBorder, thickness = 1.dp)
+        if (showActions) {
+            HorizontalDivider(color = AppTheme.colors.cardBorder, thickness = 1.dp)
 
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(AppTheme.colors.cardBg)
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            if (order.status == OrderStatus.PENDING) {
-                Button(
-                    onClick = { onConfirmOrder(order.id) },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(48.dp),
-                    shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = AppTheme.colors.primaryButton,
-                        contentColor = Color.White
-                    )
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        IconCheckCircle(modifier = Modifier.size(17.dp), tint = Color.White)
-                        Text(
-                            text = if (isUk) "Підтвердити і зарезервувати" else "Confirm Order & Reserve Stock",
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Bold
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(AppTheme.colors.cardBg)
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                if (order.status == OrderStatus.PENDING) {
+                    Button(
+                        onClick = { onConfirmOrder(order.id) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = AppTheme.colors.primaryButton,
+                            contentColor = Color.White
                         )
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            IconCheckCircle(modifier = Modifier.size(17.dp), tint = Color.White)
+                            Text(
+                                text = if (isUk) "Підтвердити і зарезервувати" else "Confirm Order & Reserve Stock",
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
                     }
                 }
-            }
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                if (order.status != OrderStatus.CANCELLED) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    if (order.status != OrderStatus.CANCELLED) {
+                        OutlinedButton(
+                            onClick = { onCancelOrder(order.id) },
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(44.dp),
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, Red400.copy(alpha = 0.5f))
+                        ) {
+                            Text(
+                                text = if (isUk) "Скасувати" else "Cancel Order",
+                                color = if (AppTheme.colors.isDark) Red400 else Red500,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
+
                     OutlinedButton(
-                        onClick = { onCancelOrder(order.id) },
+                        onClick = {},
                         modifier = Modifier
                             .weight(1f)
                             .height(44.dp),
                         shape = RoundedCornerShape(12.dp),
-                        border = BorderStroke(1.dp, Red400.copy(alpha = 0.5f))
+                        border = BorderStroke(1.dp, AppTheme.colors.cardBorder)
                     ) {
-                        Text(
-                            text = if (isUk) "Скасувати" else "Cancel Order",
-                            color = if (AppTheme.colors.isDark) Red400 else Red500,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
-                }
-
-                OutlinedButton(
-                    onClick = {},
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(44.dp),
-                    shape = RoundedCornerShape(12.dp),
-                    border = BorderStroke(1.dp, AppTheme.colors.cardBorder)
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        IconPrinter(modifier = Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurface)
-                        Text(
-                            text = if (isUk) "Етикетка ТТН" else "Label",
-                            color = MaterialTheme.colorScheme.onSurface,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            IconPrinter(modifier = Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurface)
+                            Text(
+                                text = if (isUk) "Етикетка ТТН" else "Label",
+                                color = MaterialTheme.colorScheme.onSurface,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
                     }
                 }
             }

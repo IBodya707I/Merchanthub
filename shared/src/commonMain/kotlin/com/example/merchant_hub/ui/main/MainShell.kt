@@ -265,6 +265,7 @@ private fun TabIcon(tab: MainTab, tint: Color, sizeDp: Int) {
     when (tab) {
         MainTab.DASHBOARD -> IconDashboardGrid(mod, tint)
         MainTab.ORDERS -> IconOrdersDoc(mod, tint)
+        MainTab.SAVED -> IconBookmark(mod, tint, filled = false)
         MainTab.CUSTOMERS -> IconCustomersGroup(mod, tint)
         MainTab.SETTINGS -> IconSettingsGear(mod, tint)
     }
@@ -274,6 +275,7 @@ private fun tabLabel(tab: MainTab, isUk: Boolean): String {
     return when (tab) {
         MainTab.DASHBOARD -> if (isUk) "Огляд" else "Dashboard"
         MainTab.ORDERS -> if (isUk) "Замовлення" else "Orders"
+        MainTab.SAVED -> if (isUk) "Закріплені" else "Pinned"
         MainTab.CUSTOMERS -> if (isUk) "Клієнти" else "Customers"
         MainTab.SETTINGS -> if (isUk) "Налашт." else "Settings"
     }

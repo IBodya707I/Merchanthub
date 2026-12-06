@@ -10,6 +10,8 @@ import com.example.merchant_hub.domain.model.OrderItem
 import com.example.merchant_hub.domain.model.OrderStatus
 import com.example.merchant_hub.domain.usecase.GetOrderDetailsUseCase
 import com.example.merchant_hub.domain.usecase.GetOrdersPageUseCase
+import com.example.merchant_hub.domain.usecase.ObserveSavedOrderIdsUseCase
+import com.example.merchant_hub.domain.usecase.ToggleSaveOrderUseCase
 import com.example.merchant_hub.domain.usecase.UpdateOrderStatusUseCase
 import com.example.merchant_hub.ui.orders.OrdersPagingSource
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -20,7 +22,9 @@ import kotlinx.coroutines.launch
 class OrdersViewModel(
     private val getOrdersPageUseCase: GetOrdersPageUseCase,
     private val getOrderDetailsUseCase: GetOrderDetailsUseCase,
-    private val updateOrderStatusUseCase: UpdateOrderStatusUseCase
+    private val updateOrderStatusUseCase: UpdateOrderStatusUseCase,
+    private val observeSavedOrderIdsUseCase: ObserveSavedOrderIdsUseCase,
+    private val toggleSaveOrderUseCase: ToggleSaveOrderUseCase
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(OrdersState())
@@ -28,6 +32,14 @@ class OrdersViewModel(
 
     private val _effect = Channel<OrdersEffect>(Channel.BUFFERED)
     val effect = _effect.receiveAsFlow()
+
+    init {
+        viewModelScope.launch {
+            observeSavedOrderIdsUseCase().collect { ids ->
+                _state.update { it.copy(savedOrderIds = ids) }
+            }
+        }
+    }
 
     @OptIn(ExperimentalCoroutinesApi::class)
     val ordersFlow: Flow<PagingData<OrderItem>> = _state
@@ -62,6 +74,17 @@ class OrdersViewModel(
             is OrdersIntent.SelectOrder -> selectOrder(intent.orderId, intent.fallback)
             is OrdersIntent.UpdateOrderStatus -> updateOrderStatus(intent.orderId, intent.newStatus)
             is OrdersIntent.ConfirmAllPending -> confirmAllPending(intent.pendingIds)
+            is OrdersIntent.ToggleSaveOrder -> toggleSaveOrder(intent.order)
+        }
+    }
+
+    private fun toggleSaveOrder(order: OrderItem) {
+        viewModelScope.launch {
+            toggleSaveOrderUseCase(order).onFailure { error ->
+                error.message?.takeIf { it.isNotBlank() }?.let { message ->
+                    _effect.send(OrdersEffect.ShowError(message))
+                }
+            }
         }
     }
 
