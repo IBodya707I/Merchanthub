@@ -34,7 +34,8 @@ data class OrderLineItem(
     val quantity: Int,
     val unitPrice: Double,
     val fxRateLabel: String? = null,
-    val isPromoReward: Boolean = false
+    val isPromoReward: Boolean = false,
+    val imageUrl: String? = null
 )
 
 data class OrderItem(
@@ -84,7 +85,8 @@ data class CatalogProduct(
     val sku: String,
     val name: String,
     val unitPrice: Double,
-    val stockCount: Int
+    val stockCount: Int,
+    val imageUrl: String? = null
 )
 
 data class RevenueChartPoint(

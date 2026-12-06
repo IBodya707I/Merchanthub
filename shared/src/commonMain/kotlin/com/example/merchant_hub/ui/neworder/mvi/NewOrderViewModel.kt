@@ -106,7 +106,8 @@ class NewOrderViewModel(
                                 name = first.name,
                                 variant = "In Stock (${first.stockCount})",
                                 quantity = 1,
-                                unitPrice = first.unitPrice
+                                unitPrice = first.unitPrice,
+                                imageUrl = first.imageUrl
                             )
                         )
                     } else {
@@ -139,7 +140,8 @@ class NewOrderViewModel(
                     name = product.name,
                     variant = "In Stock (${product.stockCount})",
                     quantity = 1,
-                    unitPrice = product.unitPrice
+                    unitPrice = product.unitPrice,
+                    imageUrl = product.imageUrl
                 )
             }
             current.copy(
@@ -191,7 +193,8 @@ class NewOrderViewModel(
                         name = first.name,
                         variant = "In Stock (${first.stockCount})",
                         quantity = 1,
-                        unitPrice = first.unitPrice
+                        unitPrice = first.unitPrice,
+                        imageUrl = first.imageUrl
                     )
                 )
             } ?: emptyList()
