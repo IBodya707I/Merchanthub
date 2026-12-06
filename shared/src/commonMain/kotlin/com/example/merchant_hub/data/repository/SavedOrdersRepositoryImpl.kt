@@ -60,7 +60,8 @@ class SavedOrdersRepositoryImpl(
                 customerPhone = order.customerPhone,
                 isVip = order.isVip,
                 createdAt = order.timeAgo,
-                version = order.version
+                version = order.version,
+                paymentMethod = order.paymentMethod.ifBlank { "Prepaid" }
             )
         )
         savedOrderDeliveryDao.insert(
@@ -127,8 +128,8 @@ class SavedOrdersRepositoryImpl(
             },
             totalAmount = entity.totalAmount,
             usdEquivalent = "$$usd (Locked @ 41.40)",
-            paymentMethod = "Prepaid",
-            paymentBadge = "Prepaid",
+            paymentMethod = entity.paymentMethod,
+            paymentBadge = entity.paymentMethod,
             paymentAuthCode = "v${entity.version}",
             isPaid = isPaid
         )
