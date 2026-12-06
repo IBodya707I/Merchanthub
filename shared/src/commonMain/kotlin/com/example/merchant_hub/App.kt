@@ -3,6 +3,7 @@ package com.example.merchant_hub
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.*
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.ui.NavDisplay
 import com.example.merchant_hub.core.localization.AppLanguage
@@ -12,6 +13,7 @@ import com.example.merchant_hub.core.settings.AppSettings
 import com.example.merchant_hub.di.appModule
 import com.example.merchant_hub.domain.usecase.IsOnboardingCompletedUseCase
 import com.example.merchant_hub.domain.usecase.IsUserAuthenticatedUseCase
+import com.example.merchant_hub.domain.usecase.ObserveAuthStateUseCase
 import com.example.merchant_hub.navigation.Screen
 import com.example.merchant_hub.ui.auth.AuthScreen
 import com.example.merchant_hub.ui.home.MerchantHomeScreen
@@ -35,7 +37,8 @@ fun App() {
 private fun AppContent(
     appSettings: AppSettings = koinInject(),
     isOnboardingCompletedUseCase: IsOnboardingCompletedUseCase = koinInject(),
-    isUserAuthenticatedUseCase: IsUserAuthenticatedUseCase = koinInject()
+    isUserAuthenticatedUseCase: IsUserAuthenticatedUseCase = koinInject(),
+    observeAuthStateUseCase: ObserveAuthStateUseCase = koinInject()
 ) {
     var currentLanguage by remember {
         mutableStateOf(appSettings.currentLanguage)
@@ -53,6 +56,8 @@ private fun AppContent(
         isUserAuthenticatedUseCase()
     }
 
+    val isAuthValid by observeAuthStateUseCase().collectAsStateWithLifecycle()
+
     val initialScreen = remember {
         when {
             !isOnboardingCompleted -> Screen.Onboarding
@@ -63,6 +68,16 @@ private fun AppContent(
 
     val backStack = remember {
         mutableStateListOf<Screen>(initialScreen)
+    }
+
+    LaunchedEffect(isAuthValid) {
+        if (!isAuthValid) {
+            val current = backStack.lastOrNull()
+            if (current == Screen.Home || current == Screen.NewOrder) {
+                backStack.clear()
+                backStack.add(Screen.Auth)
+            }
+        }
     }
 
     var onboardingPage by remember {
@@ -131,6 +146,7 @@ private fun AppContent(
                                         onboardingPage = 0
                                     },
                                     onLoginSuccess = {
+                                        backStack.clear()
                                         backStack.add(Screen.Home)
                                     }
                                 )

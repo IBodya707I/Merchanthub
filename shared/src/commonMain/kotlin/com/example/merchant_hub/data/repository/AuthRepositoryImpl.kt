@@ -5,6 +5,7 @@ import com.example.merchant_hub.data.remote.AuthApiService
 import com.example.merchant_hub.data.remote.dto.LoginRequest
 import com.example.merchant_hub.data.remote.dto.RegisterRequest
 import com.example.merchant_hub.domain.repository.AuthRepository
+import kotlinx.coroutines.flow.StateFlow
 
 class AuthRepositoryImpl(
     private val apiService: AuthApiService,
@@ -72,5 +73,9 @@ class AuthRepositoryImpl(
 
     override fun isAuthenticated(): Boolean {
         return tokenStorage.isAuthenticated()
+    }
+
+    override fun observeAuthState(): StateFlow<Boolean> {
+        return tokenStorage.isAuthenticatedFlow
     }
 }

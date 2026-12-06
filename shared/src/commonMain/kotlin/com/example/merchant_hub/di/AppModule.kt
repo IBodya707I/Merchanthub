@@ -51,6 +51,7 @@ val appModule = module {
     factory { RegisterUseCase(get()) }
     factory { LogoutUseCase(get()) }
     factory { IsUserAuthenticatedUseCase(get()) }
+    factory { ObserveAuthStateUseCase(get()) }
     factory { GetOrdersPageUseCase(get()) }
     factory { GetOrderDetailsUseCase(get()) }
     factory { UpdateOrderStatusUseCase(get()) }
