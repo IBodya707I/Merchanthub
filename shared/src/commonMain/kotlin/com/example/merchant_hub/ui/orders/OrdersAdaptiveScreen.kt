@@ -726,12 +726,12 @@ private fun OrderListCard(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(34.dp)
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(AppTheme.colors.badgeBrandBg),
-                            contentAlignment = Alignment.Center
+                        ProductThumbnail(
+                            imageUrl = firstItem.imageUrl,
+                            contentDescription = firstItem.name,
+                            size = 38.dp,
+                            cornerRadius = 9.dp,
+                            backgroundColor = AppTheme.colors.badgeBrandBg
                         ) {
                             IconHeadphones(modifier = Modifier.size(16.dp), tint = AppTheme.colors.badgeBrandText)
                         }
