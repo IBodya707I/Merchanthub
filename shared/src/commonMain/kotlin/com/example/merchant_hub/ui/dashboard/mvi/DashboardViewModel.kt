@@ -32,14 +32,19 @@ class DashboardViewModel(
         when (intent) {
             DashboardIntent.LoadDashboard,
             DashboardIntent.Refresh -> loadDashboard()
+            is DashboardIntent.PeriodSelected -> {
+                _state.update { it.copy(selectedPeriod = intent.period) }
+                loadDashboard()
+            }
         }
     }
 
     private fun loadDashboard() {
+        val period = _state.value.selectedPeriod
         viewModelScope.launch {
             _state.update { it.copy(isLoading = it.summary == null, errorMessage = null) }
             coroutineScope {
-                val summaryDeferred = async { getDashboardSummaryUseCase() }
+                val summaryDeferred = async { getDashboardSummaryUseCase(period) }
                 val ordersDeferred = async { getOrdersPageUseCase(page = 1, size = 4) }
 
                 val summaryResult = summaryDeferred.await()

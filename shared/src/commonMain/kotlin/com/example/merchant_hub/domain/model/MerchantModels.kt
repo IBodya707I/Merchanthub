@@ -19,6 +19,13 @@ enum class FulfillmentMethod {
     SELF_PICKUP
 }
 
+enum class DashboardPeriod(val days: Int?) {
+    LAST_7_DAYS(7),
+    LAST_30_DAYS(30),
+    LAST_90_DAYS(90),
+    ALL_TIME(null)
+}
+
 data class OrderLineItem(
     val productId: String = "",
     val sku: String,

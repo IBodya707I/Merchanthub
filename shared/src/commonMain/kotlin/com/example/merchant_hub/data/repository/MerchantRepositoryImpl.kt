@@ -17,7 +17,7 @@ class MerchantRepositoryImpl(
     private val storeId: String
         get() = appSettings.activeStoreId
 
-    override suspend fun getDashboardSummary(): Result<DashboardSummary> {
+    override suspend fun getDashboardSummary(period: DashboardPeriod): Result<DashboardSummary> {
         return runCatching {
             coroutineScope {
                 val pagedDeferred = async {
@@ -37,26 +37,28 @@ class MerchantRepositoryImpl(
                     dto to dto.createdAt?.let { parseIsoDateToEpochDays(it) }
                 }
                 val latestDay = ordersWithDays.mapNotNull { it.second }.maxOrNull()
+                val periodDays = period.days
 
-                val monthlyAllOrders = if (latestDay != null) {
-                    ordersWithDays.filter { (_, day) -> day != null && day > latestDay - 30 }.map { it.first }
+                val periodAllOrders = if (latestDay != null && periodDays != null) {
+                    ordersWithDays.filter { (_, day) -> day != null && day > latestDay - periodDays }.map { it.first }
                 } else {
                     orders
                 }
-                val previousMonthOrders = if (latestDay != null) {
-                    ordersWithDays.filter { (_, day) -> day != null && day in (latestDay - 59)..(latestDay - 30) }.map { it.first }
+                val previousPeriodOrders = if (latestDay != null && periodDays != null) {
+                    ordersWithDays.filter { (_, day) -> day != null && day in (latestDay - periodDays * 2 + 1)..(latestDay - periodDays) }.map { it.first }
                 } else {
                     emptyList()
                 }
 
-                val activeMonthlyOrders = monthlyAllOrders.filter { !it.status.equals("Cancelled", ignoreCase = true) }
-                val activePreviousOrders = previousMonthOrders.filter { !it.status.equals("Cancelled", ignoreCase = true) }
+                val activeMonthlyOrders = periodAllOrders.filter { !it.status.equals("Cancelled", ignoreCase = true) }
+                val activePreviousOrders = previousPeriodOrders.filter { !it.status.equals("Cancelled", ignoreCase = true) }
 
                 val monthlyRevenue = activeMonthlyOrders.sumOf { it.totalAmount }
                 val previousRevenue = activePreviousOrders.sumOf { it.totalAmount }
                 val revenueDiff = monthlyRevenue - previousRevenue
                 val isGrowthPositive = revenueDiff >= 0.0
                 val growthText = when {
+                    periodDays == null -> if (monthlyRevenue > 0.0) "All time" else "0%"
                     previousRevenue > 0.0 -> {
                         val pctTenths = ((revenueDiff / previousRevenue) * 1000.0).roundToInt()
                         val sign = if (pctTenths >= 0) "+" else "-"
@@ -83,30 +85,37 @@ class MerchantRepositoryImpl(
                     )
                 }
                 val chartPoints = if (rawPoints.size == 1) {
-                    listOf(RevenueChartPoint(label = "0", amount = 0.0)) + rawPoints
+                    listOf(RevenueChartPoint(label = rawPoints.first().label, amount = 0.0)) + rawPoints
                 } else {
                     rawPoints
                 }
 
                 val peakIndex = chartPoints.indices.maxByOrNull { chartPoints[it].amount } ?: 0
                 val peakPoint = chartPoints.getOrNull(peakIndex)
-                val peakTime = peakPoint?.label ?: "30d"
+                val peakTime = peakPoint?.label ?: (periodDays?.let { "${it}d" } ?: "All")
                 val peakAmountText = "₴ ${(peakPoint?.amount ?: monthlyRevenue).roundToInt()}"
 
-                val activeCount = monthlyAllOrders.size
+                val activeCount = periodAllOrders.size
                 val avgCheck = if (activeMonthlyOrders.isNotEmpty()) monthlyRevenue / activeMonthlyOrders.size else 0.0
-                val pendingCount = monthlyAllOrders.count { it.status.equals("Submitted", ignoreCase = true) }
-                val completedCount = monthlyAllOrders.count {
+                val pendingCount = periodAllOrders.count { it.status.equals("Submitted", ignoreCase = true) }
+                val completedCount = periodAllOrders.count {
                     it.status.equals("Paid", ignoreCase = true) || it.status.equals("Shipped", ignoreCase = true)
                 }
-                val completedPct = if (monthlyAllOrders.isNotEmpty()) ((completedCount * 100.0) / monthlyAllOrders.size).roundToInt() else 100
-                val monthlyPlan = maxOf(((monthlyRevenue * 1.15) / 10000.0).roundToInt() * 10000.0, 50000.0)
+                val completedPct = if (periodAllOrders.isNotEmpty()) ((completedCount * 100.0) / periodAllOrders.size).roundToInt() else 100
+                val minPlan = when (period) {
+                    DashboardPeriod.LAST_7_DAYS -> 20000.0
+                    DashboardPeriod.LAST_30_DAYS -> 50000.0
+                    DashboardPeriod.LAST_90_DAYS -> 150000.0
+                    DashboardPeriod.ALL_TIME -> 200000.0
+                }
+                val planStep = if (period == DashboardPeriod.LAST_7_DAYS) 5000.0 else 10000.0
+                val monthlyPlan = maxOf(((monthlyRevenue * 1.15) / planStep).roundToInt() * planStep, minPlan)
                 val planPct = (monthlyRevenue / monthlyPlan).toFloat().coerceIn(0.05f, 1f)
 
-                val periodLabel = if (rawPoints.size >= 2) {
-                    "${rawPoints.first().label} – ${rawPoints.last().label}"
-                } else {
-                    "30d • Live"
+                val periodLabel = when {
+                    rawPoints.size >= 2 -> "${rawPoints.first().label} – ${rawPoints.last().label}"
+                    periodDays != null -> "${periodDays}d • Live"
+                    else -> "All • Live"
                 }
 
                 val courierInfo = when (pendingCount) {
@@ -129,7 +138,7 @@ class MerchantRepositoryImpl(
                     dailyPlan = monthlyPlan,
                     planPercent = planPct,
                     ordersCount = activeCount,
-                    ordersPerHour = "+$activeCount (30d)",
+                    ordersPerHour = if (periodDays != null) "+$activeCount (${periodDays}d)" else "+$activeCount (all)",
                     completedPercent = "$completedPct% виконано",
                     avgCheck = avgCheck,
                     avgCheckGrowth = "+8.2%",
