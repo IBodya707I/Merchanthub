@@ -77,6 +77,13 @@ data class CustomerApiDto(
 )
 
 @Serializable
+data class ProductImageApiDto(
+    val id: String = "",
+    val url: String = "",
+    val displayOrder: Int = 0
+)
+
+@Serializable
 data class ProductApiDto(
     val id: String,
     val storeId: String? = null,
@@ -85,7 +92,8 @@ data class ProductApiDto(
     val sku: String = "",
     val price: Double = 0.0,
     val availableStock: Int = 0,
-    val isActive: Boolean = true
+    val isActive: Boolean = true,
+    val images: List<ProductImageApiDto> = emptyList()
 )
 
 @Serializable

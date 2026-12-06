@@ -677,21 +677,21 @@ private fun ProductsSection(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.Top
                     ) {
-                        Row(
-                            modifier = Modifier.weight(1f),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(44.dp)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(AppTheme.colors.subCardBg),
-                                contentAlignment = Alignment.Center
+                            Row(
+                                modifier = Modifier.weight(1f),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
-                                IconCoffee(modifier = Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
-                            }
-                            Column {
+                                ProductThumbnail(
+                                    imageUrl = item.imageUrl,
+                                    contentDescription = item.name,
+                                    size = 44.dp,
+                                    cornerRadius = 12.dp,
+                                    backgroundColor = AppTheme.colors.subCardBg
+                                ) {
+                                    IconCoffee(modifier = Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
+                                }
+                                Column {
                                 Text(
                                     text = item.name,
                                     color = MaterialTheme.colorScheme.onBackground,
@@ -887,6 +887,16 @@ private fun ProductsSection(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
+                                ProductThumbnail(
+                                    imageUrl = product.imageUrl,
+                                    contentDescription = product.name,
+                                    size = 38.dp,
+                                    cornerRadius = 10.dp,
+                                    backgroundColor = AppTheme.colors.cardBg,
+                                    borderColor = AppTheme.colors.cardBorder
+                                ) {
+                                    IconCoffee(modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
+                                }
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
                                         text = product.name,

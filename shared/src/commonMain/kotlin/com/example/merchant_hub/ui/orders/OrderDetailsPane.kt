@@ -515,13 +515,13 @@ private fun OrderItemsCard(order: OrderItem, isUk: Boolean) {
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(40.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(AppTheme.colors.cardBg)
-                                .border(1.dp, AppTheme.colors.cardBorder, RoundedCornerShape(10.dp)),
-                            contentAlignment = Alignment.Center
+                        ProductThumbnail(
+                            imageUrl = item.imageUrl,
+                            contentDescription = item.name,
+                            size = 44.dp,
+                            cornerRadius = 10.dp,
+                            backgroundColor = AppTheme.colors.cardBg,
+                            borderColor = AppTheme.colors.cardBorder
                         ) {
                             IconHeadphones(modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
                         }

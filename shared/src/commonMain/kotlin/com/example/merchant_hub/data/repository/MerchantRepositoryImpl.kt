@@ -1,5 +1,6 @@
 package com.example.merchant_hub.data.repository
 
+import com.example.merchant_hub.core.network.gatewayBaseUrl
 import com.example.merchant_hub.core.settings.AppSettings
 import com.example.merchant_hub.core.util.currentLocalEpochDays
 import com.example.merchant_hub.core.util.epochDaysToDayMonth
@@ -16,6 +17,8 @@ class MerchantRepositoryImpl(
     private val apiService: LiveMerchantApiService,
     private val appSettings: AppSettings
 ) : MerchantRepository {
+
+    private var cachedProductsById: Map<String, CatalogProduct> = emptyMap()
 
     private val storeId: String
         get() = appSettings.activeStoreId
@@ -173,6 +176,7 @@ class MerchantRepositoryImpl(
                 val customersDeferred = async {
                     runCatching { apiService.getCustomers(storeId) }.getOrDefault(emptyList())
                 }
+                val productsDeferred = async { getProductsMap() }
 
                 if (statusFilter == OrderStatus.CONFIRMED) {
                     val pagedDeferred = async {
@@ -185,8 +189,9 @@ class MerchantRepositoryImpl(
                         )
                     }
                     val customersMap = customersDeferred.await().associateBy { it.id }
+                    val productsMap = productsDeferred.await()
                     val filtered = pagedDeferred.await().items
-                        .map { dto -> mapOrder(dto, customersMap[dto.customerId]) }
+                        .map { dto -> mapOrder(dto, customersMap[dto.customerId], productsMap) }
                         .filter { it.status == OrderStatus.CONFIRMED }
                     val fromIndex = ((page - 1) * size).coerceAtMost(filtered.size)
                     val toIndex = (fromIndex + size).coerceAtMost(filtered.size)
@@ -215,10 +220,11 @@ class MerchantRepositoryImpl(
                     }
 
                     val customersMap = customersDeferred.await().associateBy { it.id }
+                    val productsMap = productsDeferred.await()
                     val paged = pagedDeferred.await()
 
                     val mapped = paged.items.map { dto ->
-                        mapOrder(dto, customersMap[dto.customerId])
+                        mapOrder(dto, customersMap[dto.customerId], productsMap)
                     }
 
                     PaginatedResponse(
@@ -239,7 +245,8 @@ class MerchantRepositoryImpl(
             val customer = runCatching { apiService.getCustomers(storeId) }
                 .getOrDefault(emptyList())
                 .firstOrNull { it.id == dto.customerId }
-            mapOrder(dto, customer)
+            val productsMap = getProductsMap()
+            mapOrder(dto, customer, productsMap)
         }
     }
 
@@ -285,7 +292,8 @@ class MerchantRepositoryImpl(
             val customer = runCatching { apiService.getCustomers(storeId) }
                 .getOrDefault(emptyList())
                 .firstOrNull { it.id == updated.customerId }
-            mapOrder(updated, customer)
+            val productsMap = getProductsMap()
+            mapOrder(updated, customer, productsMap)
         }
     }
 
@@ -355,17 +363,41 @@ class MerchantRepositoryImpl(
         }
     }
 
+    private suspend fun getProductsMap(): Map<String, CatalogProduct> {
+        val existing = cachedProductsById
+        if (existing.isNotEmpty()) return existing
+        return getCatalogProducts().getOrDefault(emptyList()).associateBy { it.id }
+    }
+
+    private fun resolveProductImageUrl(images: List<ProductImageApiDto>): String? {
+        val raw = images
+            .filter { it.url.isNotBlank() }
+            .minByOrNull { it.displayOrder }
+            ?.url
+            ?.trim()
+            ?: return null
+        return when {
+            raw.startsWith("http://", ignoreCase = true) ||
+                raw.startsWith("https://", ignoreCase = true) -> raw
+            raw.startsWith("/") -> "${gatewayBaseUrl.trimEnd('/')}$raw"
+            else -> "${gatewayBaseUrl.trimEnd('/')}/$raw"
+        }
+    }
+
     override suspend fun getCatalogProducts(): Result<List<CatalogProduct>> {
         return runCatching {
-            apiService.getProducts(storeId = storeId, page = 1, pageSize = 50).items.map { dto ->
+            val mapped = apiService.getProducts(storeId = storeId, page = 1, pageSize = 100).items.map { dto ->
                 CatalogProduct(
                     id = dto.id,
                     sku = dto.sku.ifBlank { dto.id.take(8) },
                     name = dto.name,
                     unitPrice = dto.price,
-                    stockCount = dto.availableStock
+                    stockCount = dto.availableStock,
+                    imageUrl = resolveProductImageUrl(dto.images)
                 )
             }
+            cachedProductsById = mapped.associateBy { it.id }
+            mapped
         }
     }
 
@@ -408,13 +440,20 @@ class MerchantRepositoryImpl(
                     }
                 )
             )
-            mapOrder(createdDto, null, fallbackCustomerName = customer.fullName, fallbackPhone = cleanPhone)
+            mapOrder(
+                dto = createdDto,
+                customer = null,
+                productsMap = getProductsMap(),
+                fallbackCustomerName = customer.fullName,
+                fallbackPhone = cleanPhone
+            )
         }
     }
 
     private fun mapOrder(
         dto: OrderApiDto,
         customer: CustomerApiDto?,
+        productsMap: Map<String, CatalogProduct> = emptyMap(),
         fallbackCustomerName: String? = null,
         fallbackPhone: String? = null
     ): OrderItem {
@@ -450,14 +489,16 @@ class MerchantRepositoryImpl(
             deliveryBranch = dto.details?.city ?: "Київ",
             deliveryAddress = dto.details?.warehouseAddress ?: "Відділення #1",
             items = dto.items.map { item ->
+                val catalogProduct = productsMap[item.productId]
                 OrderLineItem(
                     productId = item.productId,
-                    sku = item.productId.take(8).uppercase(),
-                    name = item.productName ?: "Product",
+                    sku = catalogProduct?.sku?.takeIf { it.isNotBlank() } ?: item.productId.take(8).uppercase(),
+                    name = item.productName ?: catalogProduct?.name ?: "Product",
                     variant = "Snapshot",
                     quantity = item.quantity,
                     unitPrice = item.unitPrice,
-                    fxRateLabel = "41.40 UAH/USD"
+                    fxRateLabel = "41.40 UAH/USD",
+                    imageUrl = catalogProduct?.imageUrl
                 )
             },
             totalAmount = dto.totalAmount,
