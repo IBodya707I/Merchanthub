@@ -10,7 +10,8 @@ data class CustomersState(
     val avgLtv: Double = 0.0,
     val searchQuery: String = "",
     val selectedTier: CustomerTier? = null,
-    val isLoading: Boolean = true
+    val isLoading: Boolean = true,
+    val errorMessage: String? = null
 )
 
 sealed interface CustomersIntent {

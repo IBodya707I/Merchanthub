@@ -42,6 +42,7 @@ class CustomersViewModel(
 
     private fun loadCustomers(updateStats: Boolean) {
         val current = _state.value
+        _state.update { it.copy(errorMessage = null) }
         viewModelScope.launch {
             getCustomersPageUseCase(
                 page = 1,
@@ -63,20 +64,26 @@ class CustomersViewModel(
                             totalCustomersCount = page.totalCount,
                             activeBuyersCount = active,
                             avgLtv = avg,
-                            isLoading = false
+                            isLoading = false,
+                            errorMessage = null
                         )
                     } else {
                         state.copy(
                             customers = page.items,
-                            isLoading = false
+                            isLoading = false,
+                            errorMessage = null
                         )
                     }
                 }
             }.onFailure { error ->
-                _state.update { it.copy(isLoading = false) }
-                error.message?.takeIf { it.isNotBlank() }?.let { message ->
-                    _effect.send(CustomersEffect.ShowError(message))
+                val message = error.message?.takeIf { it.isNotBlank() } ?: "Failed to load customers"
+                _state.update {
+                    it.copy(
+                        isLoading = false,
+                        errorMessage = message
+                    )
                 }
+                _effect.send(CustomersEffect.ShowError(message))
             }
         }
     }

@@ -19,6 +19,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.merchant_hub.core.localization.AppLanguage
+import com.example.merchant_hub.core.localization.LocalAppLanguage
 import com.example.merchant_hub.ui.auth.components.AuthBrandHeader
 import com.example.merchant_hub.ui.auth.components.AuthFooterLinks
 import com.example.merchant_hub.ui.auth.components.AuthFormCard
@@ -27,6 +28,7 @@ import com.example.merchant_hub.ui.auth.components.AuthTopBar
 import com.example.merchant_hub.ui.auth.mvi.AuthEffect
 import com.example.merchant_hub.ui.auth.mvi.AuthIntent
 import com.example.merchant_hub.ui.auth.mvi.AuthViewModel
+import com.example.merchant_hub.ui.common.formatUiError
 import kotlinx.coroutines.flow.collectLatest
 import merchanthub.shared.generated.resources.Res
 import merchanthub.shared.generated.resources.auth_error_password_short
@@ -45,6 +47,7 @@ fun AuthScreen(
     viewModel: AuthViewModel = koinViewModel(),
     modifier: Modifier = Modifier
 ) {
+    val isUk = LocalAppLanguage.current == AppLanguage.UA
     val state by viewModel.state.collectAsStateWithLifecycle()
     val focusManager = LocalFocusManager.current
     val snackbarHostState = remember { SnackbarHostState() }
@@ -60,7 +63,8 @@ fun AuthScreen(
                     onLoginSuccess()
                 }
                 is AuthEffect.ShowError -> {
-                    snackbarHostState.showSnackbar(effect.message)
+                    val info = formatUiError(effect.message, isUk)
+                    snackbarHostState.showSnackbar("${info.title}: ${info.description}")
                 }
             }
         }
