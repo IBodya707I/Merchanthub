@@ -1,5 +1,6 @@
 package com.example.merchant_hub.data.local
 
+import androidx.room3.AutoMigration
 import androidx.room3.ConstructedBy
 import androidx.room3.Database
 import androidx.room3.RoomDatabase
@@ -20,7 +21,11 @@ import kotlinx.coroutines.IO
         SavedOrderDeliveryEntity::class,
         SavedOrderItemEntity::class
     ],
-    version = 1
+    version = 4,
+    autoMigrations = [
+        AutoMigration(from = 1, to = 2),
+        AutoMigration(from = 2, to = 3, spec = Migration2To3::class)
+    ]
 )
 @ConstructedBy(MerchantDatabaseConstructor::class)
 abstract class MerchantDatabase : RoomDatabase() {
@@ -36,6 +41,7 @@ expect object MerchantDatabaseConstructor : RoomDatabaseConstructor<MerchantData
 
 fun getRoomDatabase(builder: RoomDatabase.Builder<MerchantDatabase>): MerchantDatabase {
     return builder
+        .addMigrations(MIGRATION_3_4)
         .setDriver(BundledSQLiteDriver())
         .setQueryCoroutineContext(Dispatchers.IO)
         .build()

@@ -1,5 +1,6 @@
 package com.example.merchant_hub.data.local.entity
 
+import androidx.room3.ColumnInfo
 import androidx.room3.Entity
 import androidx.room3.ForeignKey
 import androidx.room3.Index
@@ -8,14 +9,15 @@ import androidx.room3.PrimaryKey
 @Entity(tableName = "saved_orders")
 data class SavedOrderEntity(
     @PrimaryKey val id: String,
-    val orderCode: String,
+    val orderNumber: String,
     val status: String,
     val totalAmount: Double,
     val customerName: String,
     val customerPhone: String,
     val isVip: Boolean,
     val createdAt: String,
-    val version: Int
+    val version: Int,
+    @ColumnInfo(defaultValue = "Prepaid") val paymentMethod: String = "Prepaid"
 )
 
 @Entity(
@@ -34,7 +36,8 @@ data class SavedOrderDeliveryEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val orderId: String,
     val deliveryProvider: String,
-    val addressFull: String
+    val city: String,
+    val warehouseAddress: String
 )
 
 @Entity(

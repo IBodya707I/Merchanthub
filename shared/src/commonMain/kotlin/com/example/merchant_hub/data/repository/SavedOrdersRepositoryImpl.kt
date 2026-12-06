@@ -53,21 +53,23 @@ class SavedOrdersRepositoryImpl(
         savedOrderDao.insert(
             SavedOrderEntity(
                 id = order.id,
-                orderCode = order.orderNumber,
+                orderNumber = order.orderNumber,
                 status = order.status.name,
                 totalAmount = order.totalAmount,
                 customerName = order.customerName,
                 customerPhone = order.customerPhone,
                 isVip = order.isVip,
                 createdAt = order.timeAgo,
-                version = order.version
+                version = order.version,
+                paymentMethod = order.paymentMethod.ifBlank { "Prepaid" }
             )
         )
         savedOrderDeliveryDao.insert(
             SavedOrderDeliveryEntity(
                 orderId = order.id,
                 deliveryProvider = order.deliveryProvider,
-                addressFull = "${order.deliveryBranch} | ${order.deliveryAddress}"
+                city = order.deliveryBranch.ifBlank { "Київ" },
+                warehouseAddress = order.deliveryAddress.ifBlank { "Відділення #1" }
             )
         )
         if (order.items.isNotEmpty()) {
@@ -97,14 +99,13 @@ class SavedOrdersRepositoryImpl(
         val status = runCatching { OrderStatus.valueOf(entity.status) }.getOrDefault(OrderStatus.PENDING)
         val isPaid = status == OrderStatus.CONFIRMED || status == OrderStatus.SHIPPED
         val usd = ((entity.totalAmount / 41.4) * 100.0).roundToInt() / 100.0
-        val addressParts = full.delivery?.addressFull?.split(" | ", limit = 2).orEmpty()
-        val branch = addressParts.getOrNull(0)?.takeIf { it.isNotBlank() } ?: "Київ"
-        val warehouse = addressParts.getOrNull(1)?.takeIf { it.isNotBlank() } ?: "Відділення #1"
+        val branch = full.delivery?.city?.takeIf { it.isNotBlank() } ?: "Київ"
+        val warehouse = full.delivery?.warehouseAddress?.takeIf { it.isNotBlank() } ?: "Відділення #1"
 
         return OrderItem(
             id = entity.id,
             version = entity.version,
-            orderNumber = entity.orderCode,
+            orderNumber = entity.orderNumber,
             timeAgo = entity.createdAt,
             status = status,
             customerName = entity.customerName,
@@ -127,8 +128,8 @@ class SavedOrdersRepositoryImpl(
             },
             totalAmount = entity.totalAmount,
             usdEquivalent = "$$usd (Locked @ 41.40)",
-            paymentMethod = "Prepaid",
-            paymentBadge = "Prepaid",
+            paymentMethod = entity.paymentMethod,
+            paymentBadge = entity.paymentMethod,
             paymentAuthCode = "v${entity.version}",
             isPaid = isPaid
         )
