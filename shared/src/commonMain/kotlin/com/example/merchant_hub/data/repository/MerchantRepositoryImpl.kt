@@ -270,6 +270,37 @@ class MerchantRepositoryImpl(
                         )
                     )
                 }
+            } else if (newStatus == OrderStatus.SHIPPED) {
+                runCatching {
+                    apiService.changeOrderStatus(
+                        id = id,
+                        request = ChangeOrderStatusApiDto(
+                            storeId = storeId,
+                            expectedVersion = current.version,
+                            newStatus = "Shipped",
+                            changedBy = "merchant",
+                            comment = "Shipped via Merchant Hub"
+                        )
+                    )
+                }.getOrElse { error ->
+                    val canTryPay = current.status.equals("Approved", ignoreCase = true) ||
+                        current.status.equals("Confirmed", ignoreCase = true)
+                    if (!canTryPay) {
+                        throw error
+                    }
+                    apiService.payOrder(id, storeId)
+                    val afterPay = apiService.getOrderById(id, storeId)
+                    apiService.changeOrderStatus(
+                        id = id,
+                        request = ChangeOrderStatusApiDto(
+                            storeId = storeId,
+                            expectedVersion = afterPay?.version ?: (current.version + 1),
+                            newStatus = "Shipped",
+                            changedBy = "merchant",
+                            comment = "Shipped via Merchant Hub"
+                        )
+                    )
+                }
             } else {
                 val backendStatus = when (newStatus) {
                     OrderStatus.PENDING -> "Submitted"

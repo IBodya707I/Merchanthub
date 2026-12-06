@@ -68,7 +68,7 @@ val appModule = module {
     viewModel { AuthViewModel(get(), get()) }
     viewModel { HomeViewModel(get(), get(), get()) }
     viewModel { DashboardViewModel(get(), get()) }
-    viewModel { OrdersViewModel(get(), get(), get(), get(), get()) }
+    viewModel { OrdersViewModel(get(), get(), get(), get(), get(), get()) }
     viewModel { SavedOrdersViewModel(get(), get(), get(), get()) }
     viewModel { CustomersViewModel(get()) }
     viewModel { NewOrderViewModel(get(), get(), get()) }

@@ -63,6 +63,7 @@ fun OrdersAdaptiveScreen(
     val isUk = LocalAppLanguage.current == AppLanguage.UA
     val coroutineScope = rememberCoroutineScope()
     val navigator = rememberListDetailPaneScaffoldNavigator<String>()
+    val snackbarHostState = remember { SnackbarHostState() }
 
     val pagingItems = viewModel.ordersFlow.collectAsLazyPagingItems()
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -78,11 +79,19 @@ fun OrdersAdaptiveScreen(
         }
     }
 
-    LaunchedEffect(viewModel) {
+    LaunchedEffect(viewModel, isUk) {
         viewModel.effect.collectLatest { effect ->
             when (effect) {
                 OrdersEffect.RefreshOrders -> pagingItems.refresh()
-                is OrdersEffect.ShowError -> Unit
+                OrdersEffect.ShowStatusUpdated -> {
+                    snackbarHostState.showSnackbar(
+                        if (isUk) "Статус замовлення оновлено" else "Order status updated"
+                    )
+                }
+                is OrdersEffect.ShowError -> {
+                    val info = formatUiError(effect.message, isUk)
+                    snackbarHostState.showSnackbar("${info.title}: ${info.description}")
+                }
             }
         }
     }
@@ -110,78 +119,90 @@ fun OrdersAdaptiveScreen(
         onDetailFullScreenChanged(isDetailVisibleOnly)
     }
 
-    ListDetailPaneScaffold(
-        modifier = modifier.fillMaxSize(),
-        directive = navigator.scaffoldDirective,
-        value = navigator.scaffoldValue,
-        listPane = {
-            AnimatedPane(
-                modifier = Modifier
-                    .preferredWidth(460.dp)
-                    .fillMaxSize()
-            ) {
-                OrdersListPaneContent(
-                    pagingItems = pagingItems,
-                    totalCount = totalCount,
-                    selectedOrderId = if (!isSinglePane) selectedOrder?.id else null,
-                    savedOrderIds = savedOrderIds,
-                    searchQuery = searchQuery,
-                    selectedStatus = selectedStatus,
-                    onSearchChange = { query ->
-                        viewModel.handleIntent(OrdersIntent.SearchQueryChanged(query))
-                    },
-                    onStatusSelected = { status ->
-                        viewModel.handleIntent(OrdersIntent.StatusFilterSelected(status))
-                    },
-                    onRefresh = {
-                        pagingItems.refresh()
-                    },
-                    onNewOrderClick = onNewOrderClick,
-                    onOpenSaved = onOpenSaved,
-                    onSelectOrder = { order ->
-                        viewModel.handleIntent(OrdersIntent.SelectOrder(order.id, order))
-                        coroutineScope.launch {
-                            navigator.navigateTo(ListDetailPaneScaffoldRole.Detail, order.id)
+    Box(modifier = modifier.fillMaxSize()) {
+        ListDetailPaneScaffold(
+            modifier = Modifier.fillMaxSize(),
+            directive = navigator.scaffoldDirective,
+            value = navigator.scaffoldValue,
+            listPane = {
+                AnimatedPane(
+                    modifier = Modifier
+                        .preferredWidth(460.dp)
+                        .fillMaxSize()
+                ) {
+                    OrdersListPaneContent(
+                        pagingItems = pagingItems,
+                        totalCount = totalCount,
+                        selectedOrderId = if (!isSinglePane) selectedOrder?.id else null,
+                        savedOrderIds = savedOrderIds,
+                        searchQuery = searchQuery,
+                        selectedStatus = selectedStatus,
+                        onSearchChange = { query ->
+                            viewModel.handleIntent(OrdersIntent.SearchQueryChanged(query))
+                        },
+                        onStatusSelected = { status ->
+                            viewModel.handleIntent(OrdersIntent.StatusFilterSelected(status))
+                        },
+                        onRefresh = {
+                            pagingItems.refresh()
+                        },
+                        onNewOrderClick = onNewOrderClick,
+                        onOpenSaved = onOpenSaved,
+                        onSelectOrder = { order ->
+                            viewModel.handleIntent(OrdersIntent.SelectOrder(order.id, order))
+                            coroutineScope.launch {
+                                navigator.navigateTo(ListDetailPaneScaffoldRole.Detail, order.id)
+                            }
+                        },
+                        onQuickConfirm = { orderId ->
+                            viewModel.handleIntent(OrdersIntent.UpdateOrderStatus(orderId, OrderStatus.CONFIRMED))
+                        },
+                        onQuickShip = { orderId ->
+                            viewModel.handleIntent(OrdersIntent.UpdateOrderStatus(orderId, OrderStatus.SHIPPED))
+                        },
+                        onConfirmAllPending = { pendingIds ->
+                            viewModel.handleIntent(OrdersIntent.ConfirmAllPending(pendingIds))
+                        },
+                        onToggleSave = { order ->
+                            viewModel.handleIntent(OrdersIntent.ToggleSaveOrder(order))
+                        },
+                        isUk = isUk
+                    )
+                }
+            },
+            detailPane = {
+                AnimatedPane(
+                    modifier = Modifier.fillMaxSize()
+                ) {
+                    OrderDetailsPane(
+                        order = selectedOrder,
+                        showBackButton = isSinglePane,
+                        onBack = {
+                            coroutineScope.launch {
+                                navigator.navigateBack()
+                            }
+                        },
+                        onConfirmOrder = { orderId ->
+                            viewModel.handleIntent(OrdersIntent.UpdateOrderStatus(orderId, OrderStatus.CONFIRMED))
+                        },
+                        onCancelOrder = { orderId ->
+                            viewModel.handleIntent(OrdersIntent.UpdateOrderStatus(orderId, OrderStatus.CANCELLED))
+                        },
+                        onShipOrder = { orderId ->
+                            viewModel.handleIntent(OrdersIntent.UpdateOrderStatus(orderId, OrderStatus.SHIPPED))
                         }
-                    },
-                    onQuickConfirm = { orderId ->
-                        viewModel.handleIntent(OrdersIntent.UpdateOrderStatus(orderId, OrderStatus.CONFIRMED))
-                    },
-                    onConfirmAllPending = { pendingIds ->
-                        viewModel.handleIntent(OrdersIntent.ConfirmAllPending(pendingIds))
-                    },
-                    onToggleSave = { order ->
-                        viewModel.handleIntent(OrdersIntent.ToggleSaveOrder(order))
-                    },
-                    isUk = isUk
-                )
+                    )
+                }
             }
-        },
-        detailPane = {
-            AnimatedPane(
-                modifier = Modifier.fillMaxSize()
-            ) {
-                OrderDetailsPane(
-                    order = selectedOrder,
-                    showBackButton = isSinglePane,
-                    onBack = {
-                        coroutineScope.launch {
-                            navigator.navigateBack()
-                        }
-                    },
-                    onConfirmOrder = { orderId ->
-                        viewModel.handleIntent(OrdersIntent.UpdateOrderStatus(orderId, OrderStatus.CONFIRMED))
-                    },
-                    onCancelOrder = { orderId ->
-                        viewModel.handleIntent(OrdersIntent.UpdateOrderStatus(orderId, OrderStatus.CANCELLED))
-                    },
-                    onShipOrder = { orderId ->
-                        viewModel.handleIntent(OrdersIntent.UpdateOrderStatus(orderId, OrderStatus.SHIPPED))
-                    }
-                )
-            }
-        }
-    )
+        )
+
+        SnackbarHost(
+            hostState = snackbarHostState,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(16.dp)
+        )
+    }
 }
 
 @Composable
@@ -199,6 +220,7 @@ private fun OrdersListPaneContent(
     onOpenSaved: (() -> Unit)?,
     onSelectOrder: (OrderItem) -> Unit,
     onQuickConfirm: (String) -> Unit,
+    onQuickShip: (String) -> Unit,
     onConfirmAllPending: (List<String>) -> Unit,
     onToggleSave: (OrderItem) -> Unit,
     isUk: Boolean
@@ -496,6 +518,7 @@ private fun OrdersListPaneContent(
                                 isUk = isUk,
                                 onClick = { onSelectOrder(order) },
                                 onQuickConfirm = { onQuickConfirm(order.id) },
+                                onQuickShip = { onQuickShip(order.id) },
                                 onToggleSave = { onToggleSave(order) }
                             )
                         }
@@ -594,6 +617,7 @@ private fun OrderListCard(
     isUk: Boolean,
     onClick: () -> Unit,
     onQuickConfirm: () -> Unit,
+    onQuickShip: () -> Unit,
     onToggleSave: () -> Unit
 ) {
     val borderColor = if (isSelected) MaterialTheme.colorScheme.primary else AppTheme.colors.cardBorder
@@ -789,6 +813,23 @@ private fun OrderListCard(
                         ) {
                             Text(
                                 text = if (isUk) "Підтвердити →" else "Confirm →",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                    OrderStatus.CONFIRMED -> {
+                        Button(
+                            onClick = onQuickShip,
+                            shape = RoundedCornerShape(12.dp),
+                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = AppTheme.colors.primaryButton,
+                                contentColor = Color.White
+                            )
+                        ) {
+                            Text(
+                                text = if (isUk) "Відправити →" else "Ship →",
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold
                             )

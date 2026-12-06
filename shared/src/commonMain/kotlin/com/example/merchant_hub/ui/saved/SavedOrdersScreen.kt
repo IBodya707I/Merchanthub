@@ -19,6 +19,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -102,6 +103,12 @@ fun SavedOrdersScreen(
                                 navigator.navigateTo(ListDetailPaneScaffoldRole.Detail, order.id)
                             }
                         },
+                        onQuickConfirm = { orderId ->
+                            viewModel.handleIntent(SavedOrdersIntent.UpdateOrderStatus(orderId, OrderStatus.CONFIRMED))
+                        },
+                        onQuickShip = { orderId ->
+                            viewModel.handleIntent(SavedOrdersIntent.UpdateOrderStatus(orderId, OrderStatus.SHIPPED))
+                        },
                         onRemoveOrder = { orderId ->
                             viewModel.handleIntent(SavedOrdersIntent.RemoveOrder(orderId))
                         }
@@ -126,6 +133,9 @@ fun SavedOrdersScreen(
                         },
                         onCancelOrder = { orderId ->
                             viewModel.handleIntent(SavedOrdersIntent.UpdateOrderStatus(orderId, OrderStatus.CANCELLED))
+                        },
+                        onShipOrder = { orderId ->
+                            viewModel.handleIntent(SavedOrdersIntent.UpdateOrderStatus(orderId, OrderStatus.SHIPPED))
                         }
                     )
                 }
@@ -148,6 +158,8 @@ private fun SavedOrdersListPane(
     selectedOrderId: String?,
     isUk: Boolean,
     onSelectOrder: (OrderItem) -> Unit,
+    onQuickConfirm: (String) -> Unit,
+    onQuickShip: (String) -> Unit,
     onRemoveOrder: (String) -> Unit
 ) {
     val totalItemsCount = orders.sumOf { it.items.sumOf { item -> item.quantity } }
@@ -289,6 +301,8 @@ private fun SavedOrdersListPane(
                             isSelected = order.id == selectedOrderId,
                             isUk = isUk,
                             onClick = { onSelectOrder(order) },
+                            onQuickConfirm = { onQuickConfirm(order.id) },
+                            onQuickShip = { onQuickShip(order.id) },
                             onRemove = { onRemoveOrder(order.id) }
                         )
                     }
@@ -304,6 +318,8 @@ private fun SavedOrderCard(
     isSelected: Boolean,
     isUk: Boolean,
     onClick: () -> Unit,
+    onQuickConfirm: () -> Unit,
+    onQuickShip: () -> Unit,
     onRemove: () -> Unit
 ) {
     val borderColor = if (isSelected) MaterialTheme.colorScheme.primary else AppTheme.colors.cardBorder
@@ -407,18 +423,56 @@ private fun SavedOrderCard(
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Bold
                 )
-                OutlinedButton(
-                    onClick = onClick,
-                    shape = RoundedCornerShape(12.dp),
-                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
-                    border = BorderStroke(1.dp, AppTheme.colors.cardBorder)
-                ) {
-                    Text(
-                        text = if (isUk) "Деталі ›" else "Details ›",
-                        color = MaterialTheme.colorScheme.primary,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
+                when (order.status) {
+                    OrderStatus.PENDING -> {
+                        Button(
+                            onClick = onQuickConfirm,
+                            shape = RoundedCornerShape(12.dp),
+                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = AppTheme.colors.primaryButton,
+                                contentColor = Color.White
+                            )
+                        ) {
+                            Text(
+                                text = if (isUk) "Підтвердити →" else "Confirm →",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                    OrderStatus.CONFIRMED -> {
+                        Button(
+                            onClick = onQuickShip,
+                            shape = RoundedCornerShape(12.dp),
+                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = AppTheme.colors.primaryButton,
+                                contentColor = Color.White
+                            )
+                        ) {
+                            Text(
+                                text = if (isUk) "Відправити →" else "Ship →",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                    else -> {
+                        OutlinedButton(
+                            onClick = onClick,
+                            shape = RoundedCornerShape(12.dp),
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                            border = BorderStroke(1.dp, AppTheme.colors.cardBorder)
+                        ) {
+                            Text(
+                                text = if (isUk) "Деталі ›" else "Details ›",
+                                color = MaterialTheme.colorScheme.primary,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
                 }
             }
         }
