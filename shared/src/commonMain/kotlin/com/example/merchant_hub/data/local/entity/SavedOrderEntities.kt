@@ -36,7 +36,8 @@ data class SavedOrderDeliveryEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val orderId: String,
     val deliveryProvider: String,
-    val addressFull: String
+    val city: String,
+    val warehouseAddress: String
 )
 
 @Entity(

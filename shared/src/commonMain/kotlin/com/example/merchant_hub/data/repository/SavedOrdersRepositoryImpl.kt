@@ -68,7 +68,8 @@ class SavedOrdersRepositoryImpl(
             SavedOrderDeliveryEntity(
                 orderId = order.id,
                 deliveryProvider = order.deliveryProvider,
-                addressFull = "${order.deliveryBranch} | ${order.deliveryAddress}"
+                city = order.deliveryBranch.ifBlank { "Київ" },
+                warehouseAddress = order.deliveryAddress.ifBlank { "Відділення #1" }
             )
         )
         if (order.items.isNotEmpty()) {
@@ -98,9 +99,8 @@ class SavedOrdersRepositoryImpl(
         val status = runCatching { OrderStatus.valueOf(entity.status) }.getOrDefault(OrderStatus.PENDING)
         val isPaid = status == OrderStatus.CONFIRMED || status == OrderStatus.SHIPPED
         val usd = ((entity.totalAmount / 41.4) * 100.0).roundToInt() / 100.0
-        val addressParts = full.delivery?.addressFull?.split(" | ", limit = 2).orEmpty()
-        val branch = addressParts.getOrNull(0)?.takeIf { it.isNotBlank() } ?: "Київ"
-        val warehouse = addressParts.getOrNull(1)?.takeIf { it.isNotBlank() } ?: "Відділення #1"
+        val branch = full.delivery?.city?.takeIf { it.isNotBlank() } ?: "Київ"
+        val warehouse = full.delivery?.warehouseAddress?.takeIf { it.isNotBlank() } ?: "Відділення #1"
 
         return OrderItem(
             id = entity.id,

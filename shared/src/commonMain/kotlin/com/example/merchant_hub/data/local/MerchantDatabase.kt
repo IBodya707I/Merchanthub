@@ -21,7 +21,7 @@ import kotlinx.coroutines.IO
         SavedOrderDeliveryEntity::class,
         SavedOrderItemEntity::class
     ],
-    version = 3,
+    version = 4,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
         AutoMigration(from = 2, to = 3, spec = Migration2To3::class)
@@ -41,6 +41,7 @@ expect object MerchantDatabaseConstructor : RoomDatabaseConstructor<MerchantData
 
 fun getRoomDatabase(builder: RoomDatabase.Builder<MerchantDatabase>): MerchantDatabase {
     return builder
+        .addMigrations(MIGRATION_3_4)
         .setDriver(BundledSQLiteDriver())
         .setQueryCoroutineContext(Dispatchers.IO)
         .build()
