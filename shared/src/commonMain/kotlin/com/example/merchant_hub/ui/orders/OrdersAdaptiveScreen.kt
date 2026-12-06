@@ -157,6 +157,9 @@ fun OrdersAdaptiveScreen(
                     },
                     onCancelOrder = { orderId ->
                         viewModel.handleIntent(OrdersIntent.UpdateOrderStatus(orderId, OrderStatus.CANCELLED))
+                    },
+                    onShipOrder = { orderId ->
+                        viewModel.handleIntent(OrdersIntent.UpdateOrderStatus(orderId, OrderStatus.SHIPPED))
                     }
                 )
             }

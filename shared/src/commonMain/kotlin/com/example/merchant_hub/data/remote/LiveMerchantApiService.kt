@@ -1,9 +1,12 @@
 package com.example.merchant_hub.data.remote
 
+import com.example.merchant_hub.core.network.HttpClientFactory
 import com.example.merchant_hub.data.remote.dto.*
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.request.*
+import io.ktor.client.statement.HttpResponse
+import io.ktor.client.statement.bodyAsText
 import io.ktor.http.isSuccess
 
 class LiveMerchantApiService(
@@ -45,9 +48,18 @@ class LiveMerchantApiService(
             setBody(request)
         }
         if (!response.status.isSuccess()) {
-            throw AuthApiException("Create order failed (${response.status.value})")
+            throw AuthApiException(extractError(response, "Create order failed (${response.status.value})"))
         }
         return response.body()
+    }
+
+    suspend fun approveOrder(id: String, storeId: String) {
+        val response = httpClient.post("/api/orders/$id/approve") {
+            parameter("storeId", storeId)
+        }
+        if (!response.status.isSuccess()) {
+            throw AuthApiException(extractError(response, "Approve order failed (${response.status.value})"))
+        }
     }
 
     suspend fun payOrder(id: String, storeId: String) {
@@ -55,7 +67,7 @@ class LiveMerchantApiService(
             parameter("storeId", storeId)
         }
         if (!response.status.isSuccess()) {
-            throw AuthApiException("Pay order failed (${response.status.value})")
+            throw AuthApiException(extractError(response, "Pay order failed (${response.status.value})"))
         }
     }
 
@@ -64,8 +76,22 @@ class LiveMerchantApiService(
             setBody(request)
         }
         if (!response.status.isSuccess()) {
-            throw AuthApiException("Change status failed (${response.status.value})")
+            throw AuthApiException(extractError(response, "Change status failed (${response.status.value})"))
         }
+    }
+
+    private suspend fun extractError(response: HttpResponse, fallback: String): String {
+        val raw = runCatching { response.bodyAsText() }.getOrNull().orEmpty()
+        if (raw.isNotBlank()) {
+            val parsed = runCatching {
+                HttpClientFactory.jsonConfig.decodeFromString<ApiErrorResponse>(raw)
+            }.getOrNull()
+            val candidate = parsed?.detail ?: parsed?.message ?: parsed?.title
+            if (!candidate.isNullOrBlank()) {
+                return candidate
+            }
+        }
+        return fallback
     }
 
     suspend fun getProducts(storeId: String, page: Int = 1, pageSize: Int = 20): PagedProductsApiDto {
