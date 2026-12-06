@@ -80,6 +80,11 @@ data class CatalogProduct(
     val stockCount: Int
 )
 
+data class RevenueChartPoint(
+    val label: String,
+    val amount: Double
+)
+
 data class DashboardSummary(
     val storeName: String,
     val dateLabel: String,
@@ -103,7 +108,11 @@ data class DashboardSummary(
     val conversionRate: String,
     val conversionDelta: String,
     val courierPickupInfo: String,
-    val pendingOrdersCount: Int
+    val pendingOrdersCount: Int,
+    val chartPoints: List<RevenueChartPoint> = emptyList(),
+    val peakPointIndex: Int = 0,
+    val isGrowthPositive: Boolean = true,
+    val completedRatePercent: Int = 0
 )
 
 data class PaginatedResponse<T>(

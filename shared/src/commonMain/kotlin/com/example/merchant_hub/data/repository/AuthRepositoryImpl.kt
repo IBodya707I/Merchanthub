@@ -30,6 +30,7 @@ class AuthRepositoryImpl(
                 email = response.user?.email ?: emailOrUserName.trim(),
                 userName = response.user?.userName ?: emailOrUserName.trim()
             )
+            apiService.clearCachedTokens()
         }
     }
 
@@ -59,12 +60,14 @@ class AuthRepositoryImpl(
                 email = response.user?.email ?: email.trim(),
                 userName = response.user?.userName ?: userName.trim()
             )
+            apiService.clearCachedTokens()
         }
     }
 
     override suspend fun logout() {
         apiService.logout()
         tokenStorage.clearSession()
+        apiService.clearCachedTokens()
     }
 
     override fun isAuthenticated(): Boolean {

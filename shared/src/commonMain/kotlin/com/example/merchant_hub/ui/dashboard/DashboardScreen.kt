@@ -42,6 +42,7 @@ import com.example.merchant_hub.ui.auth.components.IconSun
 import com.example.merchant_hub.ui.common.*
 import com.example.merchant_hub.ui.onboarding.components.IconBell
 import com.example.merchant_hub.ui.onboarding.components.IconRefresh
+import com.example.merchant_hub.ui.dashboard.mvi.DashboardIntent
 import com.example.merchant_hub.ui.dashboard.mvi.DashboardViewModel
 import com.example.merchant_hub.ui.onboarding.components.IconShoppingBag
 import com.example.merchant_hub.ui.onboarding.components.IconTrendingUp
@@ -65,6 +66,10 @@ fun DashboardScreen(
     val recentOrders = uiState.recentOrders
     val isLoading = uiState.isLoading
 
+    LaunchedEffect(Unit) {
+        viewModel.handleIntent(DashboardIntent.Refresh)
+    }
+
     val windowSizeClass = currentWindowAdaptiveInfo().windowSizeClass
     val isWide = windowSizeClass.isWidthAtLeastBreakpoint(840)
 
@@ -82,7 +87,8 @@ fun DashboardScreen(
             updatedAgo = summary?.updatedAgo ?: if (isUk) "Оновлено 1 хв тому" else "Updated 1m ago",
             showThemeToggle = !isWide,
             isDarkMode = isDarkMode,
-            onToggleDarkMode = onToggleDarkMode
+            onToggleDarkMode = onToggleDarkMode,
+            onRefresh = { viewModel.handleIntent(DashboardIntent.Refresh) }
         )
 
         val currentSummary = summary
@@ -149,6 +155,42 @@ fun DashboardScreen(
                     onClick = onOpenOrders
                 )
             }
+        } else {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(AppTheme.colors.cardBg)
+                    .border(1.dp, AppTheme.colors.cardBorder, RoundedCornerShape(20.dp))
+                    .padding(24.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Text(
+                        text = uiState.errorMessage ?: if (isUk) "Не вдалося завантажити дані дашборду" else "Failed to load dashboard data",
+                        color = if (AppTheme.colors.isDark) Red400 else Red500,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                    Button(
+                        onClick = { viewModel.handleIntent(DashboardIntent.Refresh) },
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = AppTheme.colors.primaryButton,
+                            contentColor = Color.White
+                        )
+                    ) {
+                        Text(
+                            text = if (isUk) "Повторити" else "Retry",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+            }
         }
     }
 }
@@ -160,7 +202,8 @@ private fun DashboardHeader(
     updatedAgo: String,
     showThemeToggle: Boolean,
     isDarkMode: Boolean,
-    onToggleDarkMode: (Boolean) -> Unit
+    onToggleDarkMode: (Boolean) -> Unit,
+    onRefresh: () -> Unit
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(
@@ -271,6 +314,10 @@ private fun DashboardHeader(
             }
 
             Row(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(10.dp))
+                    .clickable { onRefresh() }
+                    .padding(horizontal = 6.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(5.dp)
             ) {
@@ -310,7 +357,7 @@ private fun RevenueHeroCard(
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Text(
-                        text = if (isUk) "СЬОГОДНІШНЯ ВИРУЧКА" else "TODAY'S REVENUE",
+                        text = if (isUk) "ВИРУЧКА ЗА МІСЯЦЬ" else "MONTHLY REVENUE",
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
@@ -319,19 +366,37 @@ private fun RevenueHeroCard(
                     PulsingStatusDot()
                 }
 
+                val growthBg = if (summary.isGrowthPositive) {
+                    AppTheme.colors.badgeSuccessBg
+                } else {
+                    Red100.copy(alpha = if (AppTheme.colors.isDark) 0.16f else 1f)
+                }
+                val growthBorder = if (summary.isGrowthPositive) {
+                    AppTheme.colors.badgeSuccessBorder
+                } else {
+                    Red400.copy(alpha = 0.45f)
+                }
+                val growthTextColor = if (summary.isGrowthPositive) {
+                    AppTheme.colors.badgeSuccessText
+                } else if (AppTheme.colors.isDark) {
+                    Red400
+                } else {
+                    Red500
+                }
+
                 Row(
                     modifier = Modifier
                         .clip(RoundedCornerShape(50))
-                        .background(AppTheme.colors.badgeSuccessBg)
-                        .border(1.dp, AppTheme.colors.badgeSuccessBorder, RoundedCornerShape(50))
+                        .background(growthBg)
+                        .border(1.dp, growthBorder, RoundedCornerShape(50))
                         .padding(horizontal = 9.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    IconTrendingUp(modifier = Modifier.size(12.dp), tint = AppTheme.colors.badgeSuccessText)
+                    IconTrendingUp(modifier = Modifier.size(12.dp), tint = growthTextColor)
                     Text(
                         text = summary.growthPercent,
-                        color = AppTheme.colors.badgeSuccessText,
+                        color = growthTextColor,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold
                     )
@@ -350,18 +415,31 @@ private fun RevenueHeroCard(
 
             Spacer(modifier = Modifier.height(4.dp))
 
+            val diffText = if (summary.revenueDiff >= 0.0) {
+                "+${formatUah(summary.revenueDiff, showDecimals = false)}"
+            } else {
+                "-${formatUah(-summary.revenueDiff, showDecimals = false)}"
+            }
+            val diffColor = if (summary.isGrowthPositive) {
+                Emerald500
+            } else if (AppTheme.colors.isDark) {
+                Red400
+            } else {
+                Red500
+            }
+
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Text(
-                    text = "${if (isUk) "вчора" else "yesterday"} ${formatUah(summary.yesterdayRevenue)}",
+                    text = "${if (isUk) "поперед. 30 дн." else "prev. 30d"} ${formatUah(summary.yesterdayRevenue)}",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 12.sp
                 )
                 Text(
-                    text = "+${formatUah(summary.revenueDiff, showDecimals = false)}",
-                    color = Emerald500,
+                    text = diffText,
+                    color = diffColor,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold
                 )
@@ -388,7 +466,7 @@ private fun RevenueHeroCard(
                             .background(Emerald500)
                     )
                     Text(
-                        text = "${summary.peakTime} • ${summary.peakAmount}",
+                        text = "${if (isUk) "Пік" else "Peak"} ${summary.peakTime} • ${summary.peakAmount}",
                         style = AppTheme.typography.labelBadge,
                         color = Color.White,
                         fontSize = 10.sp,
@@ -399,6 +477,7 @@ private fun RevenueHeroCard(
 
             val chartStroke = AppTheme.colors.chartStroke
             val gradTop = AppTheme.colors.chartGradientTop
+            val points = summary.chartPoints
 
             Canvas(
                 modifier = Modifier
@@ -408,46 +487,95 @@ private fun RevenueHeroCard(
             ) {
                 val w = size.width
                 val h = size.height
-                val path = Path().apply {
-                    moveTo(0f, h * 0.72f)
-                    cubicTo(w * 0.22f, h * 0.65f, w * 0.42f, h * 0.52f, w * 0.56f, h * 0.40f)
-                    cubicTo(w * 0.64f, h * 0.20f, w * 0.72f, h * 0.08f, w * 0.76f, h * 0.30f)
-                    cubicTo(w * 0.80f, h * 0.62f, w * 0.88f, h * 0.50f, w, h * 0.16f)
+
+                if (points.size >= 2) {
+                    val maxVal = maxOf(points.maxOf { it.amount }, 1.0)
+                    val topPad = h * 0.14f
+                    val bottomPad = h * 0.12f
+                    val usableH = h - topPad - bottomPad
+
+                    val coords = points.mapIndexed { index, point ->
+                        val x = (index.toFloat() / (points.size - 1)) * w
+                        val y = topPad + usableH * (1f - (point.amount / maxVal).toFloat())
+                        Offset(x, y)
+                    }
+
+                    val path = Path().apply {
+                        moveTo(coords.first().x, coords.first().y)
+                        for (i in 1 until coords.size) {
+                            val prev = coords[i - 1]
+                            val curr = coords[i]
+                            val midX = (prev.x + curr.x) / 2f
+                            cubicTo(midX, prev.y, midX, curr.y, curr.x, curr.y)
+                        }
+                    }
+
+                    val fillPath = Path().apply {
+                        addPath(path)
+                        lineTo(coords.last().x, h)
+                        lineTo(coords.first().x, h)
+                        close()
+                    }
+
+                    drawPath(
+                        path = fillPath,
+                        brush = Brush.verticalGradient(listOf(gradTop, Color.Transparent))
+                    )
+                    drawPath(
+                        path = path,
+                        color = chartStroke,
+                        style = Stroke(width = 2.6.dp.toPx(), cap = StrokeCap.Round)
+                    )
+
+                    if (coords.size <= 12) {
+                        coords.forEachIndexed { idx, pt ->
+                            if (idx != summary.peakPointIndex) {
+                                drawCircle(chartStroke.copy(alpha = 0.65f), radius = 2.5.dp.toPx(), center = pt)
+                            }
+                        }
+                    }
+
+                    val peakOffset = coords[summary.peakPointIndex.coerceIn(0, coords.lastIndex)]
+                    drawCircle(chartStroke.copy(alpha = 0.22f), radius = 9.dp.toPx(), center = peakOffset)
+                    drawCircle(Color.White, radius = 5.dp.toPx(), center = peakOffset)
+                    drawCircle(chartStroke, radius = 3.dp.toPx(), center = peakOffset)
+                } else {
+                    drawLine(
+                        color = chartStroke.copy(alpha = 0.35f),
+                        start = Offset(0f, h * 0.85f),
+                        end = Offset(w, h * 0.85f),
+                        strokeWidth = 2.dp.toPx(),
+                        cap = StrokeCap.Round
+                    )
                 }
-                val fillPath = Path().apply {
-                    addPath(path)
-                    lineTo(w, h)
-                    lineTo(0f, h)
-                    close()
-                }
-                drawPath(
-                    path = fillPath,
-                    brush = Brush.verticalGradient(listOf(gradTop, Color.Transparent))
-                )
-                drawPath(
-                    path = path,
-                    color = chartStroke,
-                    style = Stroke(width = 2.6.dp.toPx(), cap = StrokeCap.Round)
-                )
-                val peakX = w * 0.69f
-                val peakY = h * 0.17f
-                drawCircle(chartStroke.copy(alpha = 0.22f), radius = 9.dp.toPx(), center = Offset(peakX, peakY))
-                drawCircle(Color.White, radius = 5.dp.toPx(), center = Offset(peakX, peakY))
-                drawCircle(chartStroke, radius = 3.dp.toPx(), center = Offset(peakX, peakY))
             }
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                listOf("09:00", "12:00", "14:30", "17:00", "20:00").forEachIndexed { idx, t ->
-                    Text(
-                        text = t,
-                        style = AppTheme.typography.labelBadge,
-                        color = if (idx == 2) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontSize = 10.sp,
-                        fontWeight = if (idx == 2) FontWeight.Bold else FontWeight.Medium
-                    )
+            val axisLabels = remember(points) {
+                when {
+                    points.isEmpty() -> emptyList()
+                    points.size <= 5 -> points.map { it.label }
+                    else -> (0 until 5).map { step ->
+                        val idx = (step * (points.size - 1)) / 4
+                        points[idx].label
+                    }.distinct()
+                }
+            }
+
+            if (axisLabels.isNotEmpty()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    axisLabels.forEach { label ->
+                        val isPeakLabel = label == summary.peakTime
+                        Text(
+                            text = label,
+                            style = AppTheme.typography.labelBadge,
+                            color = if (isPeakLabel) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontSize = 10.sp,
+                            fontWeight = if (isPeakLabel) FontWeight.Bold else FontWeight.Medium
+                        )
+                    }
                 }
             }
 
@@ -459,7 +587,7 @@ private fun RevenueHeroCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "${if (isUk) "План на день:" else "Daily target:"} ${formatUah(summary.dailyPlan, showDecimals = false)}",
+                    text = "${if (isUk) "План на місяць:" else "Monthly target:"} ${formatUah(summary.dailyPlan, showDecimals = false)}",
                     color = MaterialTheme.colorScheme.onSurface,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Medium
@@ -553,7 +681,7 @@ private fun KpiRow(
                     fontWeight = FontWeight.Bold
                 )
                 Text(
-                    text = "• ${summary.completedPercent}",
+                    text = "• ${summary.completedRatePercent}% ${if (isUk) "виконано" else "completed"}",
                     color = Emerald500,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.SemiBold

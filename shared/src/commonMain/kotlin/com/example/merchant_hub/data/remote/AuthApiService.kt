@@ -4,6 +4,8 @@ import com.example.merchant_hub.core.network.HttpClientFactory
 import com.example.merchant_hub.data.remote.dto.*
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
+import io.ktor.client.plugins.auth.authProvider
+import io.ktor.client.plugins.auth.providers.BearerAuthProvider
 import io.ktor.client.request.get
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
@@ -17,6 +19,9 @@ class AuthApiException(message: String) : Exception(message)
 class AuthApiService(
     private val httpClient: HttpClient
 ) {
+    fun clearCachedTokens() {
+        httpClient.authProvider<BearerAuthProvider>()?.clearToken()
+    }
     suspend fun login(request: LoginRequest): AuthResponse {
         val response = httpClient.post("/auth/login") {
             setBody(request)

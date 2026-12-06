@@ -34,10 +34,6 @@ class CustomersViewModel(
                 _state.update { it.copy(selectedTier = intent.tier) }
                 loadCustomers(updateStats = false)
             }
-            is CustomersIntent.CitySelected -> {
-                _state.update { it.copy(selectedCity = intent.city) }
-                loadCustomers(updateStats = false)
-            }
             CustomersIntent.Refresh -> {
                 loadCustomers(updateStats = true)
             }
@@ -52,7 +48,7 @@ class CustomersViewModel(
                 size = 50,
                 query = current.searchQuery,
                 tierFilter = current.selectedTier,
-                cityFilter = current.selectedCity
+                cityFilter = null
             ).onSuccess { page ->
                 _state.update { state ->
                     if (updateStats) {

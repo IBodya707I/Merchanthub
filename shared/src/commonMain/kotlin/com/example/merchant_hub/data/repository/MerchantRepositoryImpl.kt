@@ -32,17 +32,82 @@ class MerchantRepositoryImpl(
                 val paged = pagedDeferred.await()
                 val orders = paged.items
                 val storeName = storeNameDeferred.await() ?: "Kyiv Flagship Store"
-                val totalRevenue = orders.filter { !it.status.equals("Cancelled", ignoreCase = true) }
-                    .sumOf { it.totalAmount }
-                val activeCount = maxOf(paged.totalCount, orders.size)
-                val avgCheck = if (orders.isNotEmpty()) totalRevenue / orders.size else 0.0
-                val pendingCount = orders.count { it.status.equals("Submitted", ignoreCase = true) }
-                val completedCount = orders.count {
+
+                val ordersWithDays = orders.map { dto ->
+                    dto to dto.createdAt?.let { parseIsoDateToEpochDays(it) }
+                }
+                val latestDay = ordersWithDays.mapNotNull { it.second }.maxOrNull()
+
+                val monthlyAllOrders = if (latestDay != null) {
+                    ordersWithDays.filter { (_, day) -> day != null && day > latestDay - 30 }.map { it.first }
+                } else {
+                    orders
+                }
+                val previousMonthOrders = if (latestDay != null) {
+                    ordersWithDays.filter { (_, day) -> day != null && day in (latestDay - 59)..(latestDay - 30) }.map { it.first }
+                } else {
+                    emptyList()
+                }
+
+                val activeMonthlyOrders = monthlyAllOrders.filter { !it.status.equals("Cancelled", ignoreCase = true) }
+                val activePreviousOrders = previousMonthOrders.filter { !it.status.equals("Cancelled", ignoreCase = true) }
+
+                val monthlyRevenue = activeMonthlyOrders.sumOf { it.totalAmount }
+                val previousRevenue = activePreviousOrders.sumOf { it.totalAmount }
+                val revenueDiff = monthlyRevenue - previousRevenue
+                val isGrowthPositive = revenueDiff >= 0.0
+                val growthText = when {
+                    previousRevenue > 0.0 -> {
+                        val pctTenths = ((revenueDiff / previousRevenue) * 1000.0).roundToInt()
+                        val sign = if (pctTenths >= 0) "+" else "-"
+                        val absTenths = if (pctTenths >= 0) pctTenths else -pctTenths
+                        "$sign${absTenths / 10}.${absTenths % 10}%"
+                    }
+                    monthlyRevenue > 0.0 -> "+100%"
+                    else -> "0%"
+                }
+
+                val dailyGrouped = activeMonthlyOrders
+                    .mapNotNull { dto ->
+                        val dateKey = dto.createdAt?.take(10)?.takeIf { parseIsoDateToEpochDays(it) != null }
+                        dateKey?.let { it to dto.totalAmount }
+                    }
+                    .groupBy({ it.first }, { it.second })
+                    .toList()
+                    .sortedBy { it.first }
+
+                val rawPoints = dailyGrouped.map { (isoDate, amounts) ->
+                    RevenueChartPoint(
+                        label = formatDayMonth(isoDate),
+                        amount = amounts.sum()
+                    )
+                }
+                val chartPoints = if (rawPoints.size == 1) {
+                    listOf(RevenueChartPoint(label = "0", amount = 0.0)) + rawPoints
+                } else {
+                    rawPoints
+                }
+
+                val peakIndex = chartPoints.indices.maxByOrNull { chartPoints[it].amount } ?: 0
+                val peakPoint = chartPoints.getOrNull(peakIndex)
+                val peakTime = peakPoint?.label ?: "30d"
+                val peakAmountText = "₴ ${(peakPoint?.amount ?: monthlyRevenue).roundToInt()}"
+
+                val activeCount = monthlyAllOrders.size
+                val avgCheck = if (activeMonthlyOrders.isNotEmpty()) monthlyRevenue / activeMonthlyOrders.size else 0.0
+                val pendingCount = monthlyAllOrders.count { it.status.equals("Submitted", ignoreCase = true) }
+                val completedCount = monthlyAllOrders.count {
                     it.status.equals("Paid", ignoreCase = true) || it.status.equals("Shipped", ignoreCase = true)
                 }
-                val completedPct = if (orders.isNotEmpty()) ((completedCount * 100.0) / orders.size).roundToInt() else 100
-                val plan = maxOf(totalRevenue * 1.15, 25000.0)
-                val planPct = (totalRevenue / plan).toFloat().coerceIn(0.05f, 1f)
+                val completedPct = if (monthlyAllOrders.isNotEmpty()) ((completedCount * 100.0) / monthlyAllOrders.size).roundToInt() else 100
+                val monthlyPlan = maxOf(((monthlyRevenue * 1.15) / 10000.0).roundToInt() * 10000.0, 50000.0)
+                val planPct = (monthlyRevenue / monthlyPlan).toFloat().coerceIn(0.05f, 1f)
+
+                val periodLabel = if (rawPoints.size >= 2) {
+                    "${rawPoints.first().label} – ${rawPoints.last().label}"
+                } else {
+                    "30d • Live"
+                }
 
                 val courierInfo = when (pendingCount) {
                     0 -> "Усі замовлення підтверджено"
@@ -53,18 +118,18 @@ class MerchantRepositoryImpl(
 
                 DashboardSummary(
                     storeName = storeName,
-                    dateLabel = "Live • Store",
+                    dateLabel = periodLabel,
                     updatedAgo = "Synced now",
-                    todayRevenue = totalRevenue,
-                    growthPercent = "+18.4%",
-                    yesterdayRevenue = totalRevenue * 0.85,
-                    revenueDiff = totalRevenue * 0.15,
-                    peakTime = "Live",
-                    peakAmount = "₴ ${totalRevenue.roundToInt()}",
-                    dailyPlan = plan,
+                    todayRevenue = monthlyRevenue,
+                    growthPercent = growthText,
+                    yesterdayRevenue = previousRevenue,
+                    revenueDiff = revenueDiff,
+                    peakTime = peakTime,
+                    peakAmount = peakAmountText,
+                    dailyPlan = monthlyPlan,
                     planPercent = planPct,
                     ordersCount = activeCount,
-                    ordersPerHour = "+$activeCount live",
+                    ordersPerHour = "+$activeCount (30d)",
                     completedPercent = "$completedPct% виконано",
                     avgCheck = avgCheck,
                     avgCheckGrowth = "+8.2%",
@@ -74,10 +139,33 @@ class MerchantRepositoryImpl(
                     conversionRate = "3.4%",
                     conversionDelta = "(+0.6%)",
                     courierPickupInfo = courierInfo,
-                    pendingOrdersCount = pendingCount
+                    pendingOrdersCount = pendingCount,
+                    chartPoints = chartPoints,
+                    peakPointIndex = peakIndex,
+                    isGrowthPositive = isGrowthPositive,
+                    completedRatePercent = completedPct
                 )
             }
         }
+    }
+
+    private fun parseIsoDateToEpochDays(dateStr: String): Int? {
+        val parts = dateStr.take(10).split("-")
+        if (parts.size != 3) return null
+        val y = parts[0].toIntOrNull() ?: return null
+        val m = parts[1].toIntOrNull() ?: return null
+        val d = parts[2].toIntOrNull() ?: return null
+        val yr = y - if (m <= 2) 1 else 0
+        val era = if (yr >= 0) yr / 400 else (yr - 399) / 400
+        val yoe = yr - era * 400
+        val doy = (153 * (m + if (m > 2) -3 else 9) + 2) / 5 + d - 1
+        val doe = yoe * 365 + yoe / 4 - yoe / 100 + doy
+        return era * 146097 + doe - 719468
+    }
+
+    private fun formatDayMonth(isoDate: String): String {
+        val parts = isoDate.take(10).split("-")
+        return if (parts.size == 3) "${parts[2]}.${parts[1]}" else isoDate
     }
 
     override suspend fun getOrdersPage(page: Int, size: Int, query: String): Result<PaginatedResponse<OrderItem>> {
@@ -270,7 +358,11 @@ class MerchantRepositoryImpl(
                     customerEmail = customer.email.takeIf { it.contains("@") },
                     deliveryProvider = provider,
                     city = customer.city.ifBlank { "Київ" },
-                    warehouseAddress = destination.ifBlank { "Відділення #42, Київ" },
+                    warehouseAddress = if (fulfillment == FulfillmentMethod.SELF_PICKUP) {
+                        "Самовивіз із магазину"
+                    } else {
+                        destination.ifBlank { "Відділення #42, Київ" }
+                    },
                     recipientPhone = cleanPhone,
                     notes = notes.takeIf { it.isNotBlank() },
                     paymentMethod = "Prepaid",
