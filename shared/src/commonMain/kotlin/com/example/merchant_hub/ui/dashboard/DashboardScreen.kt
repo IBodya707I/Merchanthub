@@ -4,6 +4,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -12,6 +14,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -27,12 +31,15 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.math.roundToInt
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.merchant_hub.core.localization.AppLanguage
 import com.example.merchant_hub.core.localization.LocalAppLanguage
+import com.example.merchant_hub.domain.model.DashboardPeriod
 import com.example.merchant_hub.domain.model.DashboardSummary
 import com.example.merchant_hub.domain.model.OrderItem
 import com.example.merchant_hub.domain.model.OrderStatus
@@ -83,8 +90,11 @@ fun DashboardScreen(
     ) {
         DashboardHeader(
             storeName = summary?.storeName ?: "Kyiv Flagship Store",
-            dateLabel = summary?.dateLabel ?: if (isUk) "Сьогодні, 15 Жов" else "Today, Oct 15",
-            updatedAgo = summary?.updatedAgo ?: if (isUk) "Оновлено 1 хв тому" else "Updated 1m ago",
+            dateLabel = summary?.dateLabel ?: if (isUk) "Останні 30 дн." else "Last 30d",
+            updatedAgo = summary?.updatedAgo ?: if (isUk) "Synced now" else "Synced now",
+            selectedPeriod = uiState.selectedPeriod,
+            isUk = isUk,
+            onPeriodSelected = { viewModel.handleIntent(DashboardIntent.PeriodSelected(it)) },
             showThemeToggle = !isWide,
             isDarkMode = isDarkMode,
             onToggleDarkMode = onToggleDarkMode,
@@ -115,7 +125,11 @@ fun DashboardScreen(
                         modifier = Modifier.weight(1.15f),
                         verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
-                        RevenueHeroCard(summary = currentSummary, isUk = isUk)
+                        RevenueHeroCard(
+                            summary = currentSummary,
+                            selectedPeriod = uiState.selectedPeriod,
+                            isUk = isUk
+                        )
                         KpiRow(summary = currentSummary, isUk = isUk)
                         OperationalMetricsStrip(summary = currentSummary, isUk = isUk)
                         QuickActionsRow(onNewOrderClick = onNewOrderClick, isUk = isUk)
@@ -139,7 +153,11 @@ fun DashboardScreen(
                     }
                 }
             } else {
-                RevenueHeroCard(summary = currentSummary, isUk = isUk)
+                RevenueHeroCard(
+                    summary = currentSummary,
+                    selectedPeriod = uiState.selectedPeriod,
+                    isUk = isUk
+                )
                 KpiRow(summary = currentSummary, isUk = isUk)
                 OperationalMetricsStrip(summary = currentSummary, isUk = isUk)
                 QuickActionsRow(onNewOrderClick = onNewOrderClick, isUk = isUk)
@@ -200,11 +218,16 @@ private fun DashboardHeader(
     storeName: String,
     dateLabel: String,
     updatedAgo: String,
+    selectedPeriod: DashboardPeriod,
+    isUk: Boolean,
+    onPeriodSelected: (DashboardPeriod) -> Unit,
     showThemeToggle: Boolean,
     isDarkMode: Boolean,
     onToggleDarkMode: (Boolean) -> Unit,
     onRefresh: () -> Unit
 ) {
+    var periodMenuExpanded by remember { mutableStateOf(false) }
+
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -296,21 +319,53 @@ private fun DashboardHeader(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(50))
-                    .background(AppTheme.colors.cardBg)
-                    .border(1.dp, AppTheme.colors.cardBorder, RoundedCornerShape(50))
-                    .padding(horizontal = 12.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                Text(
-                    text = dateLabel,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Medium
-                )
+            Box {
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(AppTheme.colors.cardBg)
+                        .border(1.dp, AppTheme.colors.cardBorder, RoundedCornerShape(50))
+                        .clickable { periodMenuExpanded = true }
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = "${periodShortLabel(selectedPeriod, isUk)} • $dateLabel ▾",
+                        color = MaterialTheme.colorScheme.onSurface,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
+
+                DropdownMenu(
+                    expanded = periodMenuExpanded,
+                    onDismissRequest = { periodMenuExpanded = false },
+                    modifier = Modifier.background(AppTheme.colors.cardBg)
+                ) {
+                    DashboardPeriod.entries.forEach { period ->
+                        val isSelected = period == selectedPeriod
+                        DropdownMenuItem(
+                            text = {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Text(
+                                        text = periodFullLabel(period, isUk),
+                                        color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onBackground,
+                                        fontSize = 13.sp,
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                                    )
+                                }
+                            },
+                            onClick = {
+                                periodMenuExpanded = false
+                                onPeriodSelected(period)
+                            }
+                        )
+                    }
+                }
             }
 
             Row(
@@ -332,11 +387,37 @@ private fun DashboardHeader(
     }
 }
 
+private fun periodShortLabel(period: DashboardPeriod, isUk: Boolean): String {
+    return when (period) {
+        DashboardPeriod.LAST_7_DAYS -> if (isUk) "7 дн." else "7d"
+        DashboardPeriod.LAST_30_DAYS -> if (isUk) "30 дн." else "30d"
+        DashboardPeriod.LAST_90_DAYS -> if (isUk) "90 дн." else "90d"
+        DashboardPeriod.ALL_TIME -> if (isUk) "Весь час" else "All time"
+    }
+}
+
+private fun periodFullLabel(period: DashboardPeriod, isUk: Boolean): String {
+    return when (period) {
+        DashboardPeriod.LAST_7_DAYS -> if (isUk) "Останні 7 днів" else "Last 7 days"
+        DashboardPeriod.LAST_30_DAYS -> if (isUk) "Останні 30 днів" else "Last 30 days"
+        DashboardPeriod.LAST_90_DAYS -> if (isUk) "Останні 90 днів" else "Last 90 days"
+        DashboardPeriod.ALL_TIME -> if (isUk) "За весь час" else "All time"
+    }
+}
+
 @Composable
 private fun RevenueHeroCard(
     summary: DashboardSummary,
+    selectedPeriod: DashboardPeriod,
     isUk: Boolean
 ) {
+    val heroTitle = when (selectedPeriod) {
+        DashboardPeriod.LAST_7_DAYS -> if (isUk) "ВИРУЧКА ЗА 7 ДНІВ" else "7-DAY REVENUE"
+        DashboardPeriod.LAST_30_DAYS -> if (isUk) "ВИРУЧКА ЗА 30 ДНІВ" else "30-DAY REVENUE"
+        DashboardPeriod.LAST_90_DAYS -> if (isUk) "ВИРУЧКА ЗА 90 ДНІВ" else "90-DAY REVENUE"
+        DashboardPeriod.ALL_TIME -> if (isUk) "ЗАГАЛЬНА ВИРУЧКА" else "ALL-TIME REVENUE"
+    }
+
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -357,7 +438,7 @@ private fun RevenueHeroCard(
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Text(
-                        text = if (isUk) "ВИРУЧКА ЗА МІСЯЦЬ" else "MONTHLY REVENUE",
+                        text = heroTitle,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
@@ -432,25 +513,94 @@ private fun RevenueHeroCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text(
-                    text = "${if (isUk) "поперед. 30 дн." else "prev. 30d"} ${formatUah(summary.yesterdayRevenue)}",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontSize = 12.sp
-                )
-                Text(
-                    text = diffText,
-                    color = diffColor,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold
-                )
+                if (selectedPeriod == DashboardPeriod.ALL_TIME) {
+                    Text(
+                        text = if (isUk) {
+                            "Усі підтверджені замовлення (${summary.ordersCount})"
+                        } else {
+                            "All active orders (${summary.ordersCount})"
+                        },
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 12.sp
+                    )
+                } else {
+                    val prevLabel = when (selectedPeriod) {
+                        DashboardPeriod.LAST_7_DAYS -> if (isUk) "поперед. 7 дн." else "prev. 7d"
+                        DashboardPeriod.LAST_30_DAYS -> if (isUk) "поперед. 30 дн." else "prev. 30d"
+                        DashboardPeriod.LAST_90_DAYS -> if (isUk) "поперед. 90 дн." else "prev. 90d"
+                        DashboardPeriod.ALL_TIME -> ""
+                    }
+                    Text(
+                        text = "$prevLabel ${formatUah(summary.yesterdayRevenue)}",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 12.sp
+                    )
+                    Text(
+                        text = diffText,
+                        color = diffColor,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
             }
 
             Spacer(modifier = Modifier.height(10.dp))
 
+            var isCumulative by remember { mutableStateOf(false) }
+
+            val displayedPoints = remember(summary.chartPoints, isCumulative) {
+                if (!isCumulative) {
+                    summary.chartPoints
+                } else {
+                    var running = 0.0
+                    summary.chartPoints.map { pt ->
+                        running += pt.amount
+                        pt.copy(amount = running)
+                    }
+                }
+            }
+            var selectedPointIndex by remember(summary.chartPoints, isCumulative) {
+                mutableStateOf<Int?>(null)
+            }
+            val activePointIndex = if (displayedPoints.isEmpty()) {
+                0
+            } else {
+                selectedPointIndex?.coerceIn(0, displayedPoints.lastIndex)
+                    ?: if (isCumulative) {
+                        displayedPoints.lastIndex
+                    } else {
+                        summary.peakPointIndex.coerceIn(0, displayedPoints.lastIndex)
+                    }
+            }
+            val activePoint = displayedPoints.getOrNull(activePointIndex)
+            val activePointLabel = activePoint?.label ?: summary.peakTime
+            val activePointAmount = activePoint?.amount ?: summary.todayRevenue
+
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(AppTheme.colors.subCardBg)
+                        .border(1.dp, AppTheme.colors.cardBorder, RoundedCornerShape(50))
+                        .padding(2.dp),
+                    horizontalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    ChartModeChip(
+                        label = if (isUk) "Динаміка" else "Trend",
+                        isSelected = !isCumulative,
+                        onClick = { isCumulative = false }
+                    )
+                    ChartModeChip(
+                        label = if (isUk) "Накопичення" else "Total",
+                        isSelected = isCumulative,
+                        onClick = { isCumulative = true }
+                    )
+                }
+
                 Row(
                     modifier = Modifier
                         .clip(RoundedCornerShape(50))
@@ -466,7 +616,14 @@ private fun RevenueHeroCard(
                             .background(Emerald500)
                     )
                     Text(
-                        text = "${if (isUk) "Пік" else "Peak"} ${summary.peakTime} • ${summary.peakAmount}",
+                        text = when {
+                            selectedPointIndex != null ->
+                                "$activePointLabel • ${formatUah(activePointAmount, showDecimals = false)}"
+                            isCumulative ->
+                                "${if (isUk) "Разом" else "Total"} $activePointLabel • ${formatUah(activePointAmount, showDecimals = false)}"
+                            else ->
+                                "${if (isUk) "Пік" else "Peak"} $activePointLabel • ${formatUah(activePointAmount, showDecimals = false)}"
+                        },
                         style = AppTheme.typography.labelBadge,
                         color = Color.White,
                         fontSize = 10.sp,
@@ -477,97 +634,182 @@ private fun RevenueHeroCard(
 
             val chartStroke = AppTheme.colors.chartStroke
             val gradTop = AppTheme.colors.chartGradientTop
-            val points = summary.chartPoints
+            val gridLineColor = AppTheme.colors.cardBorder.copy(alpha = 0.55f)
+            val rawMax = remember(displayedPoints) {
+                displayedPoints.maxOfOrNull { it.amount } ?: 0.0
+            }
+            val maxVal = if (rawMax > 0.0) rawMax else 1.0
 
-            Canvas(
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(92.dp)
-                    .padding(vertical = 6.dp)
+                    .height(96.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                val w = size.width
-                val h = size.height
+                Column(
+                    modifier = Modifier
+                        .width(44.dp)
+                        .fillMaxHeight()
+                        .padding(vertical = 8.dp),
+                    verticalArrangement = Arrangement.SpaceBetween,
+                    horizontalAlignment = Alignment.Start
+                ) {
+                    Text(
+                        text = formatCompactUah(rawMax),
+                        style = AppTheme.typography.labelBadge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 9.sp,
+                        maxLines = 1
+                    )
+                    Text(
+                        text = formatCompactUah(rawMax / 2.0),
+                        style = AppTheme.typography.labelBadge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 9.sp,
+                        maxLines = 1
+                    )
+                    Text(
+                        text = "₴ 0",
+                        style = AppTheme.typography.labelBadge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 9.sp,
+                        maxLines = 1
+                    )
+                }
 
-                if (points.size >= 2) {
-                    val maxVal = maxOf(points.maxOf { it.amount }, 1.0)
+                Canvas(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .padding(vertical = 6.dp)
+                        .pointerInput(displayedPoints) {
+                            detectTapGestures { offset ->
+                                if (displayedPoints.size >= 2) {
+                                    val sidePadPx = 10.dp.toPx()
+                                    val usableWPx = (size.width - sidePadPx * 2f).coerceAtLeast(1f)
+                                    val fraction = ((offset.x - sidePadPx) / usableWPx).coerceIn(0f, 1f)
+                                    selectedPointIndex = (fraction * (displayedPoints.size - 1)).roundToInt()
+                                }
+                            }
+                        }
+                        .pointerInput(displayedPoints) {
+                            detectHorizontalDragGestures { change, _ ->
+                                change.consume()
+                                if (displayedPoints.size >= 2) {
+                                    val sidePadPx = 10.dp.toPx()
+                                    val usableWPx = (size.width - sidePadPx * 2f).coerceAtLeast(1f)
+                                    val fraction = ((change.position.x - sidePadPx) / usableWPx).coerceIn(0f, 1f)
+                                    selectedPointIndex = (fraction * (displayedPoints.size - 1)).roundToInt()
+                                }
+                            }
+                        }
+                ) {
+                    val w = size.width
+                    val h = size.height
+                    val sidePad = 10.dp.toPx()
+                    val usableW = (w - sidePad * 2f).coerceAtLeast(1f)
                     val topPad = h * 0.14f
                     val bottomPad = h * 0.12f
                     val usableH = h - topPad - bottomPad
 
-                    val coords = points.mapIndexed { index, point ->
-                        val x = (index.toFloat() / (points.size - 1)) * w
-                        val y = topPad + usableH * (1f - (point.amount / maxVal).toFloat())
-                        Offset(x, y)
+                    listOf(topPad, topPad + usableH * 0.5f, topPad + usableH).forEach { yLine ->
+                        drawLine(
+                            color = gridLineColor,
+                            start = Offset(sidePad, yLine),
+                            end = Offset(w - sidePad, yLine),
+                            strokeWidth = 1.dp.toPx()
+                        )
                     }
 
-                    val path = Path().apply {
-                        moveTo(coords.first().x, coords.first().y)
-                        for (i in 1 until coords.size) {
-                            val prev = coords[i - 1]
-                            val curr = coords[i]
-                            val midX = (prev.x + curr.x) / 2f
-                            cubicTo(midX, prev.y, midX, curr.y, curr.x, curr.y)
+                    if (displayedPoints.size >= 2) {
+                        val coords = displayedPoints.mapIndexed { index, point ->
+                            val x = sidePad + (index.toFloat() / (displayedPoints.size - 1)) * usableW
+                            val y = topPad + usableH * (1f - (point.amount / maxVal).toFloat())
+                            Offset(x, y)
                         }
-                    }
 
-                    val fillPath = Path().apply {
-                        addPath(path)
-                        lineTo(coords.last().x, h)
-                        lineTo(coords.first().x, h)
-                        close()
-                    }
-
-                    drawPath(
-                        path = fillPath,
-                        brush = Brush.verticalGradient(listOf(gradTop, Color.Transparent))
-                    )
-                    drawPath(
-                        path = path,
-                        color = chartStroke,
-                        style = Stroke(width = 2.6.dp.toPx(), cap = StrokeCap.Round)
-                    )
-
-                    if (coords.size <= 12) {
-                        coords.forEachIndexed { idx, pt ->
-                            if (idx != summary.peakPointIndex) {
-                                drawCircle(chartStroke.copy(alpha = 0.65f), radius = 2.5.dp.toPx(), center = pt)
+                        val path = Path().apply {
+                            moveTo(coords.first().x, coords.first().y)
+                            for (i in 0 until coords.size - 1) {
+                                val p0 = coords[(i - 1).coerceAtLeast(0)]
+                                val p1 = coords[i]
+                                val p2 = coords[i + 1]
+                                val p3 = coords[(i + 2).coerceAtMost(coords.lastIndex)]
+                                val cp1x = p1.x + (p2.x - p0.x) / 6f
+                                val cp1y = (p1.y + (p2.y - p0.y) / 6f).coerceIn(topPad, topPad + usableH)
+                                val cp2x = p2.x - (p3.x - p1.x) / 6f
+                                val cp2y = (p2.y - (p3.y - p1.y) / 6f).coerceIn(topPad, topPad + usableH)
+                                cubicTo(cp1x, cp1y, cp2x, cp2y, p2.x, p2.y)
                             }
                         }
-                    }
 
-                    val peakOffset = coords[summary.peakPointIndex.coerceIn(0, coords.lastIndex)]
-                    drawCircle(chartStroke.copy(alpha = 0.22f), radius = 9.dp.toPx(), center = peakOffset)
-                    drawCircle(Color.White, radius = 5.dp.toPx(), center = peakOffset)
-                    drawCircle(chartStroke, radius = 3.dp.toPx(), center = peakOffset)
-                } else {
-                    drawLine(
-                        color = chartStroke.copy(alpha = 0.35f),
-                        start = Offset(0f, h * 0.85f),
-                        end = Offset(w, h * 0.85f),
-                        strokeWidth = 2.dp.toPx(),
-                        cap = StrokeCap.Round
-                    )
+                        val fillPath = Path().apply {
+                            addPath(path)
+                            lineTo(coords.last().x, topPad + usableH)
+                            lineTo(coords.first().x, topPad + usableH)
+                            close()
+                        }
+
+                        drawPath(
+                            path = fillPath,
+                            brush = Brush.verticalGradient(listOf(gradTop, Color.Transparent))
+                        )
+                        drawPath(
+                            path = path,
+                            color = chartStroke,
+                            style = Stroke(width = 2.6.dp.toPx(), cap = StrokeCap.Round)
+                        )
+
+                        if (coords.size <= 10) {
+                            coords.forEachIndexed { idx, pt ->
+                                if (idx != activePointIndex) {
+                                    drawCircle(chartStroke.copy(alpha = 0.65f), radius = 2.5.dp.toPx(), center = pt)
+                                }
+                            }
+                        }
+
+                        val peakOffset = coords[activePointIndex.coerceIn(0, coords.lastIndex)]
+                        drawLine(
+                            color = chartStroke.copy(alpha = 0.28f),
+                            start = Offset(peakOffset.x, topPad),
+                            end = Offset(peakOffset.x, topPad + usableH),
+                            strokeWidth = 1.dp.toPx()
+                        )
+                        drawCircle(chartStroke.copy(alpha = 0.22f), radius = 9.dp.toPx(), center = peakOffset)
+                        drawCircle(Color.White, radius = 5.dp.toPx(), center = peakOffset)
+                        drawCircle(chartStroke, radius = 3.dp.toPx(), center = peakOffset)
+                    } else {
+                        drawLine(
+                            color = chartStroke.copy(alpha = 0.35f),
+                            start = Offset(sidePad, topPad + usableH),
+                            end = Offset(w - sidePad, topPad + usableH),
+                            strokeWidth = 2.dp.toPx(),
+                            cap = StrokeCap.Round
+                        )
+                    }
                 }
             }
 
-            val axisLabels = remember(points) {
+            val axisLabels = remember(displayedPoints) {
                 when {
-                    points.isEmpty() -> emptyList()
-                    points.size <= 5 -> points.map { it.label }
+                    displayedPoints.isEmpty() -> emptyList()
+                    displayedPoints.size <= 7 -> displayedPoints.map { it.label }.distinct()
                     else -> (0 until 5).map { step ->
-                        val idx = (step * (points.size - 1)) / 4
-                        points[idx].label
+                        val idx = (step * (displayedPoints.size - 1)) / 4
+                        displayedPoints[idx].label
                     }.distinct()
                 }
             }
 
             if (axisLabels.isNotEmpty()) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 44.dp),
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     axisLabels.forEach { label ->
-                        val isPeakLabel = label == summary.peakTime
+                        val isPeakLabel = label == activePointLabel
                         Text(
                             text = label,
                             style = AppTheme.typography.labelBadge,
@@ -581,13 +823,20 @@ private fun RevenueHeroCard(
 
             Spacer(modifier = Modifier.height(12.dp))
 
+            val targetPrefix = when (selectedPeriod) {
+                DashboardPeriod.LAST_7_DAYS -> if (isUk) "План на 7 дн.:" else "7-day target:"
+                DashboardPeriod.LAST_30_DAYS -> if (isUk) "План на 30 дн.:" else "30-day target:"
+                DashboardPeriod.LAST_90_DAYS -> if (isUk) "План на 90 дн.:" else "90-day target:"
+                DashboardPeriod.ALL_TIME -> if (isUk) "Загальна ціль:" else "All-time goal:"
+            }
+
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "${if (isUk) "План на місяць:" else "Monthly target:"} ${formatUah(summary.dailyPlan, showDecimals = false)}",
+                    text = "$targetPrefix ${formatUah(summary.dailyPlan, showDecimals = false)}",
                     color = MaterialTheme.colorScheme.onSurface,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Medium
@@ -621,6 +870,36 @@ private fun RevenueHeroCard(
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun ChartModeChip(
+    label: String,
+    isSelected: Boolean,
+    onClick: () -> Unit
+) {
+    Text(
+        text = label,
+        color = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+        fontSize = 10.sp,
+        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .background(if (isSelected) AppTheme.colors.primaryButton else Color.Transparent)
+            .clickable { onClick() }
+            .padding(horizontal = 9.dp, vertical = 4.dp)
+    )
+}
+
+private fun formatCompactUah(amount: Double): String {
+    return if (amount >= 1000.0) {
+        val kTenths = (amount / 100.0).roundToInt()
+        val whole = kTenths / 10
+        val frac = kTenths % 10
+        if (frac == 0) "₴ ${whole}k" else "₴ ${whole}.${frac}k"
+    } else {
+        "₴ ${amount.roundToInt()}"
     }
 }
 
