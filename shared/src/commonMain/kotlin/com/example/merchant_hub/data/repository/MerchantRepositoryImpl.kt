@@ -1,6 +1,9 @@
 package com.example.merchant_hub.data.repository
 
 import com.example.merchant_hub.core.settings.AppSettings
+import com.example.merchant_hub.core.util.currentLocalEpochDays
+import com.example.merchant_hub.core.util.epochDaysToDayMonth
+import com.example.merchant_hub.core.util.parseIsoDateToEpochDays
 import com.example.merchant_hub.data.remote.LiveMerchantApiService
 import com.example.merchant_hub.data.remote.dto.*
 import com.example.merchant_hub.domain.model.*
@@ -36,16 +39,23 @@ class MerchantRepositoryImpl(
                 val ordersWithDays = orders.map { dto ->
                     dto to dto.createdAt?.let { parseIsoDateToEpochDays(it) }
                 }
-                val latestDay = ordersWithDays.mapNotNull { it.second }.maxOrNull()
+                val todayDay = currentLocalEpochDays()
                 val periodDays = period.days
-
-                val periodAllOrders = if (latestDay != null && periodDays != null) {
-                    ordersWithDays.filter { (_, day) -> day != null && day > latestDay - periodDays }.map { it.first }
+                val startDay = if (periodDays != null) {
+                    todayDay - periodDays + 1
                 } else {
-                    orders
+                    ordersWithDays.mapNotNull { it.second }.minOrNull()?.coerceAtMost(todayDay) ?: (todayDay - 29)
                 }
-                val previousPeriodOrders = if (latestDay != null && periodDays != null) {
-                    ordersWithDays.filter { (_, day) -> day != null && day in (latestDay - periodDays * 2 + 1)..(latestDay - periodDays) }.map { it.first }
+                val endDay = todayDay
+
+                val periodAllOrders = ordersWithDays
+                    .filter { (_, day) -> day != null && day in startDay..endDay }
+                    .map { it.first }
+                val previousPeriodOrders = if (periodDays != null) {
+                    val prevStart = startDay - periodDays
+                    ordersWithDays
+                        .filter { (_, day) -> day != null && day in prevStart until startDay }
+                        .map { it.first }
                 } else {
                     emptyList()
                 }
@@ -69,30 +79,24 @@ class MerchantRepositoryImpl(
                     else -> "0%"
                 }
 
-                val dailyGrouped = activeMonthlyOrders
+                val dailyTotals = activeMonthlyOrders
                     .mapNotNull { dto ->
-                        val dateKey = dto.createdAt?.take(10)?.takeIf { parseIsoDateToEpochDays(it) != null }
-                        dateKey?.let { it to dto.totalAmount }
+                        val day = dto.createdAt?.let { parseIsoDateToEpochDays(it) }
+                        day?.let { it to dto.totalAmount }
                     }
                     .groupBy({ it.first }, { it.second })
-                    .toList()
-                    .sortedBy { it.first }
+                    .mapValues { (_, amounts) -> amounts.sum() }
 
-                val rawPoints = dailyGrouped.map { (isoDate, amounts) ->
+                val chartPoints = (startDay..endDay).map { epochDay ->
                     RevenueChartPoint(
-                        label = formatDayMonth(isoDate),
-                        amount = amounts.sum()
+                        label = epochDaysToDayMonth(epochDay),
+                        amount = dailyTotals[epochDay] ?: 0.0
                     )
-                }
-                val chartPoints = if (rawPoints.size == 1) {
-                    listOf(RevenueChartPoint(label = rawPoints.first().label, amount = 0.0)) + rawPoints
-                } else {
-                    rawPoints
                 }
 
                 val peakIndex = chartPoints.indices.maxByOrNull { chartPoints[it].amount } ?: 0
                 val peakPoint = chartPoints.getOrNull(peakIndex)
-                val peakTime = peakPoint?.label ?: (periodDays?.let { "${it}d" } ?: "All")
+                val peakTime = peakPoint?.label ?: epochDaysToDayMonth(endDay)
                 val peakAmountText = "₴ ${(peakPoint?.amount ?: monthlyRevenue).roundToInt()}"
 
                 val activeCount = periodAllOrders.size
@@ -112,11 +116,7 @@ class MerchantRepositoryImpl(
                 val monthlyPlan = maxOf(((monthlyRevenue * 1.15) / planStep).roundToInt() * planStep, minPlan)
                 val planPct = (monthlyRevenue / monthlyPlan).toFloat().coerceIn(0.05f, 1f)
 
-                val periodLabel = when {
-                    rawPoints.size >= 2 -> "${rawPoints.first().label} – ${rawPoints.last().label}"
-                    periodDays != null -> "${periodDays}d • Live"
-                    else -> "All • Live"
-                }
+                val periodLabel = "${epochDaysToDayMonth(startDay)} – ${epochDaysToDayMonth(endDay)}"
 
                 val courierInfo = when (pendingCount) {
                     0 -> "Усі замовлення підтверджено"
@@ -156,25 +156,6 @@ class MerchantRepositoryImpl(
                 )
             }
         }
-    }
-
-    private fun parseIsoDateToEpochDays(dateStr: String): Int? {
-        val parts = dateStr.take(10).split("-")
-        if (parts.size != 3) return null
-        val y = parts[0].toIntOrNull() ?: return null
-        val m = parts[1].toIntOrNull() ?: return null
-        val d = parts[2].toIntOrNull() ?: return null
-        val yr = y - if (m <= 2) 1 else 0
-        val era = if (yr >= 0) yr / 400 else (yr - 399) / 400
-        val yoe = yr - era * 400
-        val doy = (153 * (m + if (m > 2) -3 else 9) + 2) / 5 + d - 1
-        val doe = yoe * 365 + yoe / 4 - yoe / 100 + doy
-        return era * 146097 + doe - 719468
-    }
-
-    private fun formatDayMonth(isoDate: String): String {
-        val parts = isoDate.take(10).split("-")
-        return if (parts.size == 3) "${parts[2]}.${parts[1]}" else isoDate
     }
 
     override suspend fun getOrdersPage(page: Int, size: Int, query: String): Result<PaginatedResponse<OrderItem>> {

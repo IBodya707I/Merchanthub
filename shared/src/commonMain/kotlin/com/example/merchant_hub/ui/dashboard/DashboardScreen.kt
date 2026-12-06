@@ -4,6 +4,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -29,9 +31,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.math.roundToInt
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.merchant_hub.core.localization.AppLanguage
 import com.example.merchant_hub.core.localization.LocalAppLanguage
@@ -555,12 +559,18 @@ private fun RevenueHeroCard(
                     }
                 }
             }
+            var selectedPointIndex by remember(summary.chartPoints, isCumulative) {
+                mutableStateOf<Int?>(null)
+            }
             val activePointIndex = if (displayedPoints.isEmpty()) {
                 0
-            } else if (isCumulative) {
-                displayedPoints.lastIndex
             } else {
-                summary.peakPointIndex.coerceIn(0, displayedPoints.lastIndex)
+                selectedPointIndex?.coerceIn(0, displayedPoints.lastIndex)
+                    ?: if (isCumulative) {
+                        displayedPoints.lastIndex
+                    } else {
+                        summary.peakPointIndex.coerceIn(0, displayedPoints.lastIndex)
+                    }
             }
             val activePoint = displayedPoints.getOrNull(activePointIndex)
             val activePointLabel = activePoint?.label ?: summary.peakTime
@@ -606,10 +616,13 @@ private fun RevenueHeroCard(
                             .background(Emerald500)
                     )
                     Text(
-                        text = if (isCumulative) {
-                            "${if (isUk) "Разом" else "Total"} $activePointLabel • ${formatUah(activePointAmount, showDecimals = false)}"
-                        } else {
-                            "${if (isUk) "Пік" else "Peak"} $activePointLabel • ${formatUah(activePointAmount, showDecimals = false)}"
+                        text = when {
+                            selectedPointIndex != null ->
+                                "$activePointLabel • ${formatUah(activePointAmount, showDecimals = false)}"
+                            isCumulative ->
+                                "${if (isUk) "Разом" else "Total"} $activePointLabel • ${formatUah(activePointAmount, showDecimals = false)}"
+                            else ->
+                                "${if (isUk) "Пік" else "Peak"} $activePointLabel • ${formatUah(activePointAmount, showDecimals = false)}"
                         },
                         style = AppTheme.typography.labelBadge,
                         color = Color.White,
@@ -622,91 +635,158 @@ private fun RevenueHeroCard(
             val chartStroke = AppTheme.colors.chartStroke
             val gradTop = AppTheme.colors.chartGradientTop
             val gridLineColor = AppTheme.colors.cardBorder.copy(alpha = 0.55f)
+            val rawMax = remember(displayedPoints) {
+                displayedPoints.maxOfOrNull { it.amount } ?: 0.0
+            }
+            val maxVal = if (rawMax > 0.0) rawMax else 1.0
 
-            Canvas(
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(92.dp)
-                    .padding(vertical = 6.dp)
+                    .height(96.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                val w = size.width
-                val h = size.height
-                val sidePad = 10.dp.toPx()
-                val usableW = (w - sidePad * 2f).coerceAtLeast(1f)
-                val topPad = h * 0.14f
-                val bottomPad = h * 0.12f
-                val usableH = h - topPad - bottomPad
-
-                listOf(topPad, topPad + usableH * 0.5f, topPad + usableH).forEach { yLine ->
-                    drawLine(
-                        color = gridLineColor,
-                        start = Offset(sidePad, yLine),
-                        end = Offset(w - sidePad, yLine),
-                        strokeWidth = 1.dp.toPx()
+                Column(
+                    modifier = Modifier
+                        .width(44.dp)
+                        .fillMaxHeight()
+                        .padding(vertical = 8.dp),
+                    verticalArrangement = Arrangement.SpaceBetween,
+                    horizontalAlignment = Alignment.Start
+                ) {
+                    Text(
+                        text = formatCompactUah(rawMax),
+                        style = AppTheme.typography.labelBadge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 9.sp,
+                        maxLines = 1
+                    )
+                    Text(
+                        text = formatCompactUah(rawMax / 2.0),
+                        style = AppTheme.typography.labelBadge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 9.sp,
+                        maxLines = 1
+                    )
+                    Text(
+                        text = "₴ 0",
+                        style = AppTheme.typography.labelBadge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 9.sp,
+                        maxLines = 1
                     )
                 }
 
-                if (displayedPoints.size >= 2) {
-                    val maxVal = maxOf(displayedPoints.maxOf { it.amount }, 1.0)
-
-                    val coords = displayedPoints.mapIndexed { index, point ->
-                        val x = sidePad + (index.toFloat() / (displayedPoints.size - 1)) * usableW
-                        val y = topPad + usableH * (1f - (point.amount / maxVal).toFloat())
-                        Offset(x, y)
-                    }
-
-                    val path = Path().apply {
-                        moveTo(coords.first().x, coords.first().y)
-                        for (i in 0 until coords.size - 1) {
-                            val p0 = coords[(i - 1).coerceAtLeast(0)]
-                            val p1 = coords[i]
-                            val p2 = coords[i + 1]
-                            val p3 = coords[(i + 2).coerceAtMost(coords.lastIndex)]
-                            val cp1x = p1.x + (p2.x - p0.x) / 6f
-                            val cp1y = (p1.y + (p2.y - p0.y) / 6f).coerceIn(topPad, topPad + usableH)
-                            val cp2x = p2.x - (p3.x - p1.x) / 6f
-                            val cp2y = (p2.y - (p3.y - p1.y) / 6f).coerceIn(topPad, topPad + usableH)
-                            cubicTo(cp1x, cp1y, cp2x, cp2y, p2.x, p2.y)
-                        }
-                    }
-
-                    val fillPath = Path().apply {
-                        addPath(path)
-                        lineTo(coords.last().x, topPad + usableH)
-                        lineTo(coords.first().x, topPad + usableH)
-                        close()
-                    }
-
-                    drawPath(
-                        path = fillPath,
-                        brush = Brush.verticalGradient(listOf(gradTop, Color.Transparent))
-                    )
-                    drawPath(
-                        path = path,
-                        color = chartStroke,
-                        style = Stroke(width = 2.6.dp.toPx(), cap = StrokeCap.Round)
-                    )
-
-                    if (coords.size <= 12) {
-                        coords.forEachIndexed { idx, pt ->
-                            if (idx != activePointIndex) {
-                                drawCircle(chartStroke.copy(alpha = 0.65f), radius = 2.5.dp.toPx(), center = pt)
+                Canvas(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .padding(vertical = 6.dp)
+                        .pointerInput(displayedPoints) {
+                            detectTapGestures { offset ->
+                                if (displayedPoints.size >= 2) {
+                                    val sidePadPx = 10.dp.toPx()
+                                    val usableWPx = (size.width - sidePadPx * 2f).coerceAtLeast(1f)
+                                    val fraction = ((offset.x - sidePadPx) / usableWPx).coerceIn(0f, 1f)
+                                    selectedPointIndex = (fraction * (displayedPoints.size - 1)).roundToInt()
+                                }
                             }
                         }
+                        .pointerInput(displayedPoints) {
+                            detectHorizontalDragGestures { change, _ ->
+                                change.consume()
+                                if (displayedPoints.size >= 2) {
+                                    val sidePadPx = 10.dp.toPx()
+                                    val usableWPx = (size.width - sidePadPx * 2f).coerceAtLeast(1f)
+                                    val fraction = ((change.position.x - sidePadPx) / usableWPx).coerceIn(0f, 1f)
+                                    selectedPointIndex = (fraction * (displayedPoints.size - 1)).roundToInt()
+                                }
+                            }
+                        }
+                ) {
+                    val w = size.width
+                    val h = size.height
+                    val sidePad = 10.dp.toPx()
+                    val usableW = (w - sidePad * 2f).coerceAtLeast(1f)
+                    val topPad = h * 0.14f
+                    val bottomPad = h * 0.12f
+                    val usableH = h - topPad - bottomPad
+
+                    listOf(topPad, topPad + usableH * 0.5f, topPad + usableH).forEach { yLine ->
+                        drawLine(
+                            color = gridLineColor,
+                            start = Offset(sidePad, yLine),
+                            end = Offset(w - sidePad, yLine),
+                            strokeWidth = 1.dp.toPx()
+                        )
                     }
 
-                    val peakOffset = coords[activePointIndex.coerceIn(0, coords.lastIndex)]
-                    drawCircle(chartStroke.copy(alpha = 0.22f), radius = 9.dp.toPx(), center = peakOffset)
-                    drawCircle(Color.White, radius = 5.dp.toPx(), center = peakOffset)
-                    drawCircle(chartStroke, radius = 3.dp.toPx(), center = peakOffset)
-                } else {
-                    drawLine(
-                        color = chartStroke.copy(alpha = 0.35f),
-                        start = Offset(sidePad, topPad + usableH),
-                        end = Offset(w - sidePad, topPad + usableH),
-                        strokeWidth = 2.dp.toPx(),
-                        cap = StrokeCap.Round
-                    )
+                    if (displayedPoints.size >= 2) {
+                        val coords = displayedPoints.mapIndexed { index, point ->
+                            val x = sidePad + (index.toFloat() / (displayedPoints.size - 1)) * usableW
+                            val y = topPad + usableH * (1f - (point.amount / maxVal).toFloat())
+                            Offset(x, y)
+                        }
+
+                        val path = Path().apply {
+                            moveTo(coords.first().x, coords.first().y)
+                            for (i in 0 until coords.size - 1) {
+                                val p0 = coords[(i - 1).coerceAtLeast(0)]
+                                val p1 = coords[i]
+                                val p2 = coords[i + 1]
+                                val p3 = coords[(i + 2).coerceAtMost(coords.lastIndex)]
+                                val cp1x = p1.x + (p2.x - p0.x) / 6f
+                                val cp1y = (p1.y + (p2.y - p0.y) / 6f).coerceIn(topPad, topPad + usableH)
+                                val cp2x = p2.x - (p3.x - p1.x) / 6f
+                                val cp2y = (p2.y - (p3.y - p1.y) / 6f).coerceIn(topPad, topPad + usableH)
+                                cubicTo(cp1x, cp1y, cp2x, cp2y, p2.x, p2.y)
+                            }
+                        }
+
+                        val fillPath = Path().apply {
+                            addPath(path)
+                            lineTo(coords.last().x, topPad + usableH)
+                            lineTo(coords.first().x, topPad + usableH)
+                            close()
+                        }
+
+                        drawPath(
+                            path = fillPath,
+                            brush = Brush.verticalGradient(listOf(gradTop, Color.Transparent))
+                        )
+                        drawPath(
+                            path = path,
+                            color = chartStroke,
+                            style = Stroke(width = 2.6.dp.toPx(), cap = StrokeCap.Round)
+                        )
+
+                        if (coords.size <= 10) {
+                            coords.forEachIndexed { idx, pt ->
+                                if (idx != activePointIndex) {
+                                    drawCircle(chartStroke.copy(alpha = 0.65f), radius = 2.5.dp.toPx(), center = pt)
+                                }
+                            }
+                        }
+
+                        val peakOffset = coords[activePointIndex.coerceIn(0, coords.lastIndex)]
+                        drawLine(
+                            color = chartStroke.copy(alpha = 0.28f),
+                            start = Offset(peakOffset.x, topPad),
+                            end = Offset(peakOffset.x, topPad + usableH),
+                            strokeWidth = 1.dp.toPx()
+                        )
+                        drawCircle(chartStroke.copy(alpha = 0.22f), radius = 9.dp.toPx(), center = peakOffset)
+                        drawCircle(Color.White, radius = 5.dp.toPx(), center = peakOffset)
+                        drawCircle(chartStroke, radius = 3.dp.toPx(), center = peakOffset)
+                    } else {
+                        drawLine(
+                            color = chartStroke.copy(alpha = 0.35f),
+                            start = Offset(sidePad, topPad + usableH),
+                            end = Offset(w - sidePad, topPad + usableH),
+                            strokeWidth = 2.dp.toPx(),
+                            cap = StrokeCap.Round
+                        )
+                    }
                 }
             }
 
@@ -723,7 +803,9 @@ private fun RevenueHeroCard(
 
             if (axisLabels.isNotEmpty()) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 44.dp),
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     axisLabels.forEach { label ->
@@ -808,6 +890,17 @@ private fun ChartModeChip(
             .clickable { onClick() }
             .padding(horizontal = 9.dp, vertical = 4.dp)
     )
+}
+
+private fun formatCompactUah(amount: Double): String {
+    return if (amount >= 1000.0) {
+        val kTenths = (amount / 100.0).roundToInt()
+        val whole = kTenths / 10
+        val frac = kTenths % 10
+        if (frac == 0) "₴ ${whole}k" else "₴ ${whole}.${frac}k"
+    } else {
+        "₴ ${amount.roundToInt()}"
+    }
 }
 
 @Composable
