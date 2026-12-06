@@ -35,17 +35,47 @@ class NewOrderViewModel(
     fun handleIntent(intent: NewOrderIntent) {
         when (intent) {
             NewOrderIntent.LoadInitialData -> loadInitialData()
-            NewOrderIntent.CycleCustomer -> cycleCustomer()
-            NewOrderIntent.AddNextCatalogProduct -> addNextCatalogProduct()
+            NewOrderIntent.ToggleCustomerPicker -> {
+                _state.update {
+                    it.copy(
+                        isCustomerPickerExpanded = !it.isCustomerPickerExpanded,
+                        customerQuery = if (it.isCustomerPickerExpanded) "" else it.customerQuery
+                    )
+                }
+            }
+            is NewOrderIntent.CustomerQueryChanged -> {
+                _state.update { it.copy(customerQuery = intent.query) }
+            }
+            is NewOrderIntent.SelectCustomer -> {
+                _state.update {
+                    it.copy(
+                        selectedCustomerId = intent.customerId,
+                        isCustomerPickerExpanded = false,
+                        customerQuery = ""
+                    )
+                }
+            }
+            NewOrderIntent.ToggleProductPicker -> {
+                _state.update {
+                    it.copy(
+                        isProductPickerExpanded = !it.isProductPickerExpanded,
+                        productQuery = if (it.isProductPickerExpanded) "" else it.productQuery
+                    )
+                }
+            }
+            is NewOrderIntent.ProductQueryChanged -> {
+                _state.update { it.copy(productQuery = intent.query) }
+            }
+            is NewOrderIntent.AddCatalogProduct -> addCatalogProduct(intent.productId)
             is NewOrderIntent.RemoveLineItem -> removeLineItem(intent.index)
             is NewOrderIntent.UpdateQuantity -> updateQuantity(intent.index, intent.delta)
             NewOrderIntent.ClearDraft -> clearDraft()
             NewOrderIntent.ResetDraft -> resetDraft()
             is NewOrderIntent.FulfillmentChanged -> {
-                _state.update { it.copy(fulfillment = intent.method) }
+                _state.update { it.copy(fulfillment = intent.method, errorMessage = null) }
             }
             is NewOrderIntent.DestinationChanged -> {
-                _state.update { it.copy(destination = intent.value) }
+                _state.update { it.copy(destination = intent.value, errorMessage = null) }
             }
             is NewOrderIntent.NotesChanged -> {
                 _state.update { it.copy(notes = intent.value) }
@@ -57,13 +87,16 @@ class NewOrderViewModel(
     private fun loadInitialData() {
         viewModelScope.launch {
             coroutineScope {
-                val customersDeferred = async { getCustomersPageUseCase(page = 1, size = 20) }
+                val customersDeferred = async { getCustomersPageUseCase(page = 1, size = 100) }
                 val catalogDeferred = async { getCatalogProductsUseCase() }
 
                 val customers = customersDeferred.await().getOrNull()?.items ?: emptyList()
                 val products = catalogDeferred.await().getOrNull() ?: emptyList()
 
                 _state.update { current ->
+                    val resolvedCustomerId = current.selectedCustomerId
+                        ?.takeIf { id -> customers.any { it.id == id } }
+                        ?: customers.firstOrNull()?.id
                     val initialItems = if (current.lineItems.isEmpty() && products.isNotEmpty()) {
                         val first = products.first()
                         listOf(
@@ -82,6 +115,7 @@ class NewOrderViewModel(
                     current.copy(
                         customers = customers,
                         catalog = products,
+                        selectedCustomerId = resolvedCustomerId,
                         lineItems = initialItems
                     )
                 }
@@ -89,26 +123,29 @@ class NewOrderViewModel(
         }
     }
 
-    private fun cycleCustomer() {
+    private fun addCatalogProduct(productId: String) {
         _state.update { current ->
-            if (current.customers.isEmpty()) current
-            else current.copy(selectedCustomerIndex = (current.selectedCustomerIndex + 1) % current.customers.size)
-        }
-    }
-
-    private fun addNextCatalogProduct() {
-        _state.update { current ->
-            if (current.catalog.isEmpty()) return@update current
-            val nextProduct = current.catalog[current.lineItems.size % current.catalog.size]
-            val item = OrderLineItem(
-                productId = nextProduct.id,
-                sku = nextProduct.sku,
-                name = nextProduct.name,
-                variant = "In Stock (${nextProduct.stockCount})",
-                quantity = 1,
-                unitPrice = nextProduct.unitPrice
+            val product = current.catalog.firstOrNull { it.id == productId } ?: return@update current
+            val existingIndex = current.lineItems.indexOfFirst { it.productId == product.id }
+            val updatedItems = if (existingIndex >= 0) {
+                val existing = current.lineItems[existingIndex]
+                current.lineItems.toMutableList().apply {
+                    this[existingIndex] = existing.copy(quantity = existing.quantity + 1)
+                }
+            } else {
+                current.lineItems + OrderLineItem(
+                    productId = product.id,
+                    sku = product.sku,
+                    name = product.name,
+                    variant = "In Stock (${product.stockCount})",
+                    quantity = 1,
+                    unitPrice = product.unitPrice
+                )
+            }
+            current.copy(
+                lineItems = updatedItems,
+                errorMessage = null
             )
-            current.copy(lineItems = current.lineItems + item)
         }
     }
 
@@ -138,6 +175,7 @@ class NewOrderViewModel(
             it.copy(
                 lineItems = emptyList(),
                 notes = "",
+                isProductPickerExpanded = true,
                 errorMessage = null
             )
         }
@@ -158,8 +196,12 @@ class NewOrderViewModel(
                 )
             } ?: emptyList()
             current.copy(
-                selectedCustomerIndex = 0,
+                selectedCustomerId = current.customers.firstOrNull()?.id,
+                customerQuery = "",
+                isCustomerPickerExpanded = false,
                 lineItems = defaultItems,
+                productQuery = "",
+                isProductPickerExpanded = false,
                 fulfillment = FulfillmentMethod.NOVA_POSHTA,
                 destination = "Відділення #42, вул. Січових Стрільців, 14",
                 notes = "",
@@ -171,8 +213,18 @@ class NewOrderViewModel(
 
     private fun submitOrder() {
         val current = _state.value
-        val customer = current.customers.getOrNull(current.selectedCustomerIndex) ?: return
+        val customer = current.customers.firstOrNull { it.id == current.selectedCustomerId }
+            ?: current.customers.firstOrNull()
+            ?: return
+        val requiresDestination = current.fulfillment != FulfillmentMethod.SELF_PICKUP
         if (current.lineItems.isEmpty() || current.isSubmitting) return
+        if (requiresDestination && current.destination.isBlank()) return
+
+        val resolvedDestination = if (current.fulfillment == FulfillmentMethod.SELF_PICKUP) {
+            "Самовивіз із магазину"
+        } else {
+            current.destination
+        }
 
         _state.update { it.copy(isSubmitting = true, errorMessage = null) }
         viewModelScope.launch {
@@ -180,7 +232,7 @@ class NewOrderViewModel(
                 customer = customer,
                 items = current.lineItems,
                 fulfillment = current.fulfillment,
-                destination = current.destination,
+                destination = resolvedDestination,
                 notes = current.notes
             ).onSuccess { created ->
                 resetDraft()

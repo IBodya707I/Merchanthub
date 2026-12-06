@@ -10,14 +10,12 @@ data class CustomersState(
     val avgLtv: Double = 0.0,
     val searchQuery: String = "",
     val selectedTier: CustomerTier? = null,
-    val selectedCity: String? = null,
     val isLoading: Boolean = true
 )
 
 sealed interface CustomersIntent {
     data class SearchQueryChanged(val query: String) : CustomersIntent
     data class TierSelected(val tier: CustomerTier?) : CustomersIntent
-    data class CitySelected(val city: String?) : CustomersIntent
     data object Refresh : CustomersIntent
 }
 

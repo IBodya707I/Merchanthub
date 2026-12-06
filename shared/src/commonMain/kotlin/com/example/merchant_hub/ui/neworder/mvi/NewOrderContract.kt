@@ -8,8 +8,12 @@ import com.example.merchant_hub.domain.model.OrderLineItem
 data class NewOrderState(
     val catalog: List<CatalogProduct> = emptyList(),
     val customers: List<CustomerItem> = emptyList(),
-    val selectedCustomerIndex: Int = 0,
+    val selectedCustomerId: String? = null,
+    val customerQuery: String = "",
+    val isCustomerPickerExpanded: Boolean = false,
     val lineItems: List<OrderLineItem> = emptyList(),
+    val productQuery: String = "",
+    val isProductPickerExpanded: Boolean = false,
     val fulfillment: FulfillmentMethod = FulfillmentMethod.NOVA_POSHTA,
     val destination: String = "Відділення #42, вул. Січових Стрільців, 14",
     val notes: String = "",
@@ -19,8 +23,12 @@ data class NewOrderState(
 
 sealed interface NewOrderIntent {
     data object LoadInitialData : NewOrderIntent
-    data object CycleCustomer : NewOrderIntent
-    data object AddNextCatalogProduct : NewOrderIntent
+    data object ToggleCustomerPicker : NewOrderIntent
+    data class CustomerQueryChanged(val query: String) : NewOrderIntent
+    data class SelectCustomer(val customerId: String) : NewOrderIntent
+    data object ToggleProductPicker : NewOrderIntent
+    data class ProductQueryChanged(val query: String) : NewOrderIntent
+    data class AddCatalogProduct(val productId: String) : NewOrderIntent
     data class RemoveLineItem(val index: Int) : NewOrderIntent
     data class UpdateQuantity(val index: Int, val delta: Int) : NewOrderIntent
     data object ClearDraft : NewOrderIntent

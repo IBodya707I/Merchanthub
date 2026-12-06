@@ -51,7 +51,6 @@ fun CustomersScreen(
     val avgLtv = uiState.avgLtv
     val searchQuery = uiState.searchQuery
     val selectedTier = uiState.selectedTier
-    val selectedCity = uiState.selectedCity
 
     Box(
         modifier = modifier
@@ -262,34 +261,6 @@ fun CustomersScreen(
                             isSelected = selectedTier == CustomerTier.NEW,
                             onClick = { viewModel.handleIntent(CustomersIntent.TierSelected(CustomerTier.NEW)) }
                         )
-                    }
-
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        val cities = listOf(null to if (isUk) "Всі міста" else "All Cities", "Київ" to "Київ", "Львів" to "Львів", "Одеса" to "Одеса", "Дніпро" to "Дніпро")
-                        cities.forEach { (cityKey, label) ->
-                            val isSelected = selectedCity == cityKey
-                            Text(
-                                text = label,
-                                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                fontSize = 11.sp,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(if (isSelected) AppTheme.colors.badgeBrandBg else AppTheme.colors.cardBg)
-                                    .border(
-                                        1.dp,
-                                        if (isSelected) AppTheme.colors.badgeBrandBorder else AppTheme.colors.cardBorder,
-                                        RoundedCornerShape(10.dp)
-                                    )
-                                    .clickable { viewModel.handleIntent(CustomersIntent.CitySelected(cityKey)) }
-                                    .padding(horizontal = 10.dp, vertical = 6.dp)
-                            )
-                        }
                     }
                 }
             }

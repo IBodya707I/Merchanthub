@@ -358,7 +358,11 @@ class MerchantRepositoryImpl(
                     customerEmail = customer.email.takeIf { it.contains("@") },
                     deliveryProvider = provider,
                     city = customer.city.ifBlank { "Київ" },
-                    warehouseAddress = destination.ifBlank { "Відділення #42, Київ" },
+                    warehouseAddress = if (fulfillment == FulfillmentMethod.SELF_PICKUP) {
+                        "Самовивіз із магазину"
+                    } else {
+                        destination.ifBlank { "Відділення #42, Київ" }
+                    },
                     recipientPhone = cleanPhone,
                     notes = notes.takeIf { it.isNotBlank() },
                     paymentMethod = "Prepaid",
