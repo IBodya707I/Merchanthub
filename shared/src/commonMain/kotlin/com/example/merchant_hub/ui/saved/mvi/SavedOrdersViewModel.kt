@@ -2,8 +2,11 @@ package com.example.merchant_hub.ui.saved.mvi
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.merchant_hub.domain.model.OrderStatus
 import com.example.merchant_hub.domain.usecase.ObserveSavedOrdersUseCase
 import com.example.merchant_hub.domain.usecase.RemoveSavedOrderUseCase
+import com.example.merchant_hub.domain.usecase.UpdateOrderStatusUseCase
+import com.example.merchant_hub.domain.usecase.UpsertSavedOrderUseCase
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -13,7 +16,9 @@ import kotlinx.coroutines.launch
 
 class SavedOrdersViewModel(
     private val observeSavedOrdersUseCase: ObserveSavedOrdersUseCase,
-    private val removeSavedOrderUseCase: RemoveSavedOrderUseCase
+    private val removeSavedOrderUseCase: RemoveSavedOrderUseCase,
+    private val updateOrderStatusUseCase: UpdateOrderStatusUseCase,
+    private val upsertSavedOrderUseCase: UpsertSavedOrderUseCase
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(SavedOrdersState())
@@ -50,6 +55,29 @@ class SavedOrdersViewModel(
                 _state.update { it.copy(selectedOrderId = intent.orderId) }
             }
             is SavedOrdersIntent.RemoveOrder -> removeOrder(intent.orderId)
+            is SavedOrdersIntent.UpdateOrderStatus -> updateOrderStatus(intent.orderId, intent.newStatus)
+        }
+    }
+
+    private fun updateOrderStatus(orderId: String, newStatus: OrderStatus) {
+        if (_state.value.isUpdatingStatus) return
+        _state.update { it.copy(isUpdatingStatus = true) }
+        viewModelScope.launch {
+            try {
+                updateOrderStatusUseCase(orderId, newStatus)
+                    .onSuccess { updated ->
+                        if (updated != null) {
+                            upsertSavedOrderUseCase(updated)
+                            _effect.send(SavedOrdersEffect.ShowStatusUpdated)
+                        }
+                    }
+                    .onFailure { error ->
+                        val message = error.message?.takeIf { it.isNotBlank() } ?: "Failed to update order status"
+                        _effect.send(SavedOrdersEffect.ShowError(message))
+                    }
+            } finally {
+                _state.update { it.copy(isUpdatingStatus = false) }
+            }
         }
     }
 

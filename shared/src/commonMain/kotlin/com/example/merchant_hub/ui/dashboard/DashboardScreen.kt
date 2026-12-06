@@ -62,6 +62,7 @@ fun DashboardScreen(
     onNewOrderClick: () -> Unit,
     onOpenOrders: () -> Unit,
     onOrderClick: (String) -> Unit,
+    onOpenSaved: (() -> Unit)? = null,
     isDarkMode: Boolean = AppTheme.colors.isDark,
     onToggleDarkMode: (Boolean) -> Unit = {},
     viewModel: DashboardViewModel = koinViewModel(),
@@ -72,6 +73,7 @@ fun DashboardScreen(
     val summary = uiState.summary
     val recentOrders = uiState.recentOrders
     val isLoading = uiState.isLoading
+    val isOfflineError = summary == null && !uiState.errorMessage.isNullOrBlank()
 
     LaunchedEffect(Unit) {
         viewModel.handleIntent(DashboardIntent.Refresh)
@@ -91,8 +93,13 @@ fun DashboardScreen(
         DashboardHeader(
             storeName = summary?.storeName ?: "Kyiv Flagship Store",
             dateLabel = summary?.dateLabel ?: if (isUk) "Останні 30 дн." else "Last 30d",
-            updatedAgo = summary?.updatedAgo ?: if (isUk) "Synced now" else "Synced now",
+            updatedAgo = if (isOfflineError) {
+                if (isUk) "Немає зв'язку" else "Offline"
+            } else {
+                summary?.updatedAgo ?: "Synced now"
+            },
             selectedPeriod = uiState.selectedPeriod,
+            isOffline = isOfflineError,
             isUk = isUk,
             onPeriodSelected = { viewModel.handleIntent(DashboardIntent.PeriodSelected(it)) },
             showThemeToggle = !isWide,
@@ -174,41 +181,12 @@ fun DashboardScreen(
                 )
             }
         } else {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(AppTheme.colors.cardBg)
-                    .border(1.dp, AppTheme.colors.cardBorder, RoundedCornerShape(20.dp))
-                    .padding(24.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Text(
-                        text = uiState.errorMessage ?: if (isUk) "Не вдалося завантажити дані дашборду" else "Failed to load dashboard data",
-                        color = if (AppTheme.colors.isDark) Red400 else Red500,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Medium
-                    )
-                    Button(
-                        onClick = { viewModel.handleIntent(DashboardIntent.Refresh) },
-                        shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = AppTheme.colors.primaryButton,
-                            contentColor = Color.White
-                        )
-                    ) {
-                        Text(
-                            text = if (isUk) "Повторити" else "Retry",
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                }
-            }
+            NetworkErrorCard(
+                errorMessage = uiState.errorMessage,
+                isUk = isUk,
+                onRetry = { viewModel.handleIntent(DashboardIntent.Refresh) },
+                onOpenOffline = onOpenSaved
+            )
         }
     }
 }
@@ -219,6 +197,7 @@ private fun DashboardHeader(
     dateLabel: String,
     updatedAgo: String,
     selectedPeriod: DashboardPeriod,
+    isOffline: Boolean,
     isUk: Boolean,
     onPeriodSelected: (DashboardPeriod) -> Unit,
     showThemeToggle: Boolean,
@@ -239,14 +218,30 @@ private fun DashboardHeader(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    PulsingStatusDot()
-                    Text(
-                        text = "SYNCED",
-                        color = Emerald500,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 0.8.sp
-                    )
+                    if (isOffline) {
+                        Box(
+                            modifier = Modifier
+                                .size(7.dp)
+                                .clip(CircleShape)
+                                .background(Red500)
+                        )
+                        Text(
+                            text = "OFFLINE",
+                            color = if (AppTheme.colors.isDark) Red400 else Red500,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.8.sp
+                        )
+                    } else {
+                        PulsingStatusDot()
+                        Text(
+                            text = "SYNCED",
+                            color = Emerald500,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.8.sp
+                        )
+                    }
                 }
                 Text(
                     text = storeName,
@@ -376,10 +371,14 @@ private fun DashboardHeader(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(5.dp)
             ) {
-                IconRefresh(modifier = Modifier.size(13.dp), tint = Emerald500)
+                IconRefresh(modifier = Modifier.size(13.dp), tint = if (isOffline) Red500 else Emerald500)
                 Text(
                     text = updatedAgo,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = if (isOffline) {
+                        if (AppTheme.colors.isDark) Red400 else Red500
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
                     fontSize = 12.sp
                 )
             }

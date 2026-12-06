@@ -27,13 +27,17 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.merchant_hub.core.localization.AppLanguage
 import com.example.merchant_hub.core.localization.LocalAppLanguage
 import com.example.merchant_hub.domain.model.OrderItem
+import com.example.merchant_hub.domain.model.OrderStatus
 import com.example.merchant_hub.ui.common.IconBookmark
+import com.example.merchant_hub.ui.common.formatUiError
 import com.example.merchant_hub.ui.common.formatUah
 import com.example.merchant_hub.ui.dashboard.OrderStatusPill
 import com.example.merchant_hub.ui.orders.OrderDetailsPane
+import com.example.merchant_hub.ui.saved.mvi.SavedOrdersEffect
 import com.example.merchant_hub.ui.saved.mvi.SavedOrdersIntent
 import com.example.merchant_hub.ui.saved.mvi.SavedOrdersViewModel
 import com.example.merchant_hub.ui.theme.*
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -48,6 +52,7 @@ fun SavedOrdersScreen(
     val coroutineScope = rememberCoroutineScope()
     val navigator = rememberListDetailPaneScaffoldNavigator<String>()
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val snackbarHostState = remember { SnackbarHostState() }
 
     val orders = state.orders
     val selectedOrder = orders.firstOrNull { it.id == state.selectedOrderId } ?: orders.firstOrNull()
@@ -59,52 +64,81 @@ fun SavedOrdersScreen(
         onDetailFullScreenChanged(isDetailVisibleOnly)
     }
 
-    ListDetailPaneScaffold(
-        modifier = modifier.fillMaxSize(),
-        directive = navigator.scaffoldDirective,
-        value = navigator.scaffoldValue,
-        listPane = {
-            AnimatedPane(
-                modifier = Modifier
-                    .preferredWidth(460.dp)
-                    .fillMaxSize()
-            ) {
-                SavedOrdersListPane(
-                    orders = orders,
-                    isLoading = state.isLoading,
-                    selectedOrderId = if (!isSinglePane) selectedOrder?.id else null,
-                    isUk = isUk,
-                    onSelectOrder = { order ->
-                        viewModel.handleIntent(SavedOrdersIntent.SelectOrder(order.id))
-                        coroutineScope.launch {
-                            navigator.navigateTo(ListDetailPaneScaffoldRole.Detail, order.id)
-                        }
-                    },
-                    onRemoveOrder = { orderId ->
-                        viewModel.handleIntent(SavedOrdersIntent.RemoveOrder(orderId))
-                    }
-                )
-            }
-        },
-        detailPane = {
-            AnimatedPane(
-                modifier = Modifier.fillMaxSize()
-            ) {
-                OrderDetailsPane(
-                    order = selectedOrder,
-                    showBackButton = isSinglePane,
-                    showActions = false,
-                    onBack = {
-                        coroutineScope.launch {
-                            navigator.navigateBack()
-                        }
-                    },
-                    onConfirmOrder = {},
-                    onCancelOrder = {}
-                )
+    LaunchedEffect(viewModel, isUk) {
+        viewModel.effect.collectLatest { effect ->
+            when (effect) {
+                is SavedOrdersEffect.ShowError -> {
+                    val info = formatUiError(effect.message, isUk)
+                    snackbarHostState.showSnackbar("${info.title}: ${info.description}")
+                }
+                SavedOrdersEffect.ShowStatusUpdated -> {
+                    snackbarHostState.showSnackbar(
+                        if (isUk) "Статус замовлення оновлено та збережено" else "Order status updated and synced"
+                    )
+                }
             }
         }
-    )
+    }
+
+    Box(modifier = modifier.fillMaxSize()) {
+        ListDetailPaneScaffold(
+            modifier = Modifier.fillMaxSize(),
+            directive = navigator.scaffoldDirective,
+            value = navigator.scaffoldValue,
+            listPane = {
+                AnimatedPane(
+                    modifier = Modifier
+                        .preferredWidth(460.dp)
+                        .fillMaxSize()
+                ) {
+                    SavedOrdersListPane(
+                        orders = orders,
+                        isLoading = state.isLoading,
+                        selectedOrderId = if (!isSinglePane) selectedOrder?.id else null,
+                        isUk = isUk,
+                        onSelectOrder = { order ->
+                            viewModel.handleIntent(SavedOrdersIntent.SelectOrder(order.id))
+                            coroutineScope.launch {
+                                navigator.navigateTo(ListDetailPaneScaffoldRole.Detail, order.id)
+                            }
+                        },
+                        onRemoveOrder = { orderId ->
+                            viewModel.handleIntent(SavedOrdersIntent.RemoveOrder(orderId))
+                        }
+                    )
+                }
+            },
+            detailPane = {
+                AnimatedPane(
+                    modifier = Modifier.fillMaxSize()
+                ) {
+                    OrderDetailsPane(
+                        order = selectedOrder,
+                        showBackButton = isSinglePane,
+                        showActions = true,
+                        onBack = {
+                            coroutineScope.launch {
+                                navigator.navigateBack()
+                            }
+                        },
+                        onConfirmOrder = { orderId ->
+                            viewModel.handleIntent(SavedOrdersIntent.UpdateOrderStatus(orderId, OrderStatus.CONFIRMED))
+                        },
+                        onCancelOrder = { orderId ->
+                            viewModel.handleIntent(SavedOrdersIntent.UpdateOrderStatus(orderId, OrderStatus.CANCELLED))
+                        }
+                    )
+                }
+            }
+        )
+
+        SnackbarHost(
+            hostState = snackbarHostState,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(16.dp)
+        )
+    }
 }
 
 @Composable

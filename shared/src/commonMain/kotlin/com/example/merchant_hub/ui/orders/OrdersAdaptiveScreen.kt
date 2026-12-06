@@ -51,6 +51,7 @@ import org.koin.compose.viewmodel.koinViewModel
 fun OrdersAdaptiveScreen(
     initialOrderId: String? = null,
     onNewOrderClick: () -> Unit,
+    onOpenSaved: (() -> Unit)? = null,
     onDetailFullScreenChanged: (Boolean) -> Unit = {},
     viewModel: OrdersViewModel = koinViewModel(),
     modifier: Modifier = Modifier
@@ -121,6 +122,7 @@ fun OrdersAdaptiveScreen(
                         pagingItems.refresh()
                     },
                     onNewOrderClick = onNewOrderClick,
+                    onOpenSaved = onOpenSaved,
                     onSelectOrder = { order ->
                         viewModel.handleIntent(OrdersIntent.SelectOrder(order.id, order))
                         coroutineScope.launch {
@@ -177,6 +179,7 @@ private fun OrdersListPaneContent(
     onSearchChange: (String) -> Unit,
     onRefresh: () -> Unit,
     onNewOrderClick: () -> Unit,
+    onOpenSaved: (() -> Unit)?,
     onSelectOrder: (OrderItem) -> Unit,
     onQuickConfirm: (String) -> Unit,
     onConfirmAllPending: (List<String>) -> Unit,
@@ -359,34 +362,15 @@ private fun OrdersListPaneContent(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxWidth()
-                        .padding(24.dp),
+                        .padding(16.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Text(
-                            text = refreshState.error.message ?: if (isUk) "Помилка завантаження замовлень" else "Failed to load orders",
-                            color = if (AppTheme.colors.isDark) Red400 else Red500,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Medium
-                        )
-                        Button(
-                            onClick = { pagingItems.retry() },
-                            shape = RoundedCornerShape(12.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = AppTheme.colors.primaryButton,
-                                contentColor = Color.White
-                            )
-                        ) {
-                            Text(
-                                text = if (isUk) "Повторити" else "Retry",
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                    }
+                    NetworkErrorCard(
+                        errorMessage = refreshState.error.message,
+                        isUk = isUk,
+                        onRetry = { pagingItems.retry() },
+                        onOpenOffline = onOpenSaved
+                    )
                 }
             }
             else -> {

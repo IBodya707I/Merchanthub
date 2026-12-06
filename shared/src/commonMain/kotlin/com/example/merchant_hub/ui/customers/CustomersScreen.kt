@@ -265,8 +265,19 @@ fun CustomersScreen(
                 }
             }
 
-            items(items = customers, key = { it.id }) { customer ->
-                CustomerCard(customer = customer, isUk = isUk)
+            val errorMsg = uiState.errorMessage
+            if (customers.isEmpty() && !uiState.isLoading && !errorMsg.isNullOrBlank()) {
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    NetworkErrorCard(
+                        errorMessage = errorMsg,
+                        isUk = isUk,
+                        onRetry = { viewModel.handleIntent(CustomersIntent.Refresh) }
+                    )
+                }
+            } else {
+                items(items = customers, key = { it.id }) { customer ->
+                    CustomerCard(customer = customer, isUk = isUk)
+                }
             }
         }
 

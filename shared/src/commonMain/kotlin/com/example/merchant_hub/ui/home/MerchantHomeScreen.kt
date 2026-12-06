@@ -78,6 +78,9 @@ fun MerchantHomeScreen(
                     onOpenOrders = {
                         viewModel.handleIntent(HomeIntent.SelectTab(MainTab.ORDERS))
                     },
+                    onOpenSaved = {
+                        viewModel.handleIntent(HomeIntent.SelectTab(MainTab.SAVED))
+                    },
                     onOrderClick = { orderId ->
                         viewModel.handleIntent(HomeIntent.OpenOrder(orderId))
                     },
@@ -90,6 +93,9 @@ fun MerchantHomeScreen(
                 OrdersAdaptiveScreen(
                     initialOrderId = activeOrderId,
                     onNewOrderClick = onNewOrderClick,
+                    onOpenSaved = {
+                        viewModel.handleIntent(HomeIntent.SelectTab(MainTab.SAVED))
+                    },
                     onDetailFullScreenChanged = { isFullScreen ->
                         hideBottomBar = isFullScreen
                     },

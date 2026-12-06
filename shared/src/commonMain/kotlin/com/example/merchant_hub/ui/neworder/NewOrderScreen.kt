@@ -1114,8 +1114,9 @@ private fun OrderSummaryContent(
         }
 
         if (!errorMessage.isNullOrBlank()) {
+            val friendly = formatUiError(errorMessage, isUk)
             Text(
-                text = errorMessage,
+                text = "${friendly.title}: ${friendly.description}",
                 color = Red500,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Medium
