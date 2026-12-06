@@ -4,8 +4,10 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -50,6 +52,8 @@ import org.koin.compose.viewmodel.koinViewModel
 @Composable
 fun OrdersAdaptiveScreen(
     initialOrderId: String? = null,
+    initialStatusFilter: OrderStatus? = null,
+    filterTriggerVersion: Int = 0,
     onNewOrderClick: () -> Unit,
     onOpenSaved: (() -> Unit)? = null,
     onDetailFullScreenChanged: (Boolean) -> Unit = {},
@@ -63,9 +67,16 @@ fun OrdersAdaptiveScreen(
     val pagingItems = viewModel.ordersFlow.collectAsLazyPagingItems()
     val state by viewModel.state.collectAsStateWithLifecycle()
     val searchQuery = state.searchQuery
+    val selectedStatus = state.selectedStatus
     val totalCount = state.totalCount
     val selectedOrder = state.selectedOrder
     val savedOrderIds = state.savedOrderIds
+
+    LaunchedEffect(filterTriggerVersion) {
+        if (filterTriggerVersion > 0) {
+            viewModel.handleIntent(OrdersIntent.StatusFilterSelected(initialStatusFilter))
+        }
+    }
 
     LaunchedEffect(viewModel) {
         viewModel.effect.collectLatest { effect ->
@@ -115,8 +126,12 @@ fun OrdersAdaptiveScreen(
                     selectedOrderId = if (!isSinglePane) selectedOrder?.id else null,
                     savedOrderIds = savedOrderIds,
                     searchQuery = searchQuery,
+                    selectedStatus = selectedStatus,
                     onSearchChange = { query ->
                         viewModel.handleIntent(OrdersIntent.SearchQueryChanged(query))
+                    },
+                    onStatusSelected = { status ->
+                        viewModel.handleIntent(OrdersIntent.StatusFilterSelected(status))
                     },
                     onRefresh = {
                         pagingItems.refresh()
@@ -176,7 +191,9 @@ private fun OrdersListPaneContent(
     selectedOrderId: String?,
     savedOrderIds: Set<String>,
     searchQuery: String,
+    selectedStatus: OrderStatus?,
     onSearchChange: (String) -> Unit,
+    onStatusSelected: (OrderStatus?) -> Unit,
     onRefresh: () -> Unit,
     onNewOrderClick: () -> Unit,
     onOpenSaved: (() -> Unit)?,
@@ -280,6 +297,43 @@ private fun OrdersListPaneContent(
 
         Spacer(modifier = Modifier.height(10.dp))
 
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            val statusOptions = listOf(
+                null to if (isUk) "Всі" else "All",
+                OrderStatus.PENDING to if (isUk) "Очікують" else "Pending",
+                OrderStatus.CONFIRMED to if (isUk) "Підтверджені" else "Confirmed",
+                OrderStatus.SHIPPED to if (isUk) "Відправлені" else "Shipped",
+                OrderStatus.CANCELLED to if (isUk) "Скасовані" else "Cancelled"
+            )
+            statusOptions.forEach { (statusOption, label) ->
+                val isSelected = selectedStatus == statusOption
+                Text(
+                    text = label,
+                    color = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurface,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(if (isSelected) AppTheme.colors.primaryButton else AppTheme.colors.cardBg)
+                        .border(
+                            1.dp,
+                            if (isSelected) AppTheme.colors.primaryButton else AppTheme.colors.cardBorder,
+                            RoundedCornerShape(50)
+                        )
+                        .clickable { onStatusSelected(statusOption) }
+                        .padding(horizontal = 14.dp, vertical = 7.dp)
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(10.dp))
+
         if (pendingCount > 0) {
             Row(
                 modifier = Modifier
@@ -371,6 +425,54 @@ private fun OrdersListPaneContent(
                         onRetry = { pagingItems.retry() },
                         onOpenOffline = onOpenSaved
                     )
+                }
+            }
+            refreshState is LoadState.NotLoading && pagingItems.itemCount == 0 -> {
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .padding(24.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        IconOrdersDoc(
+                            modifier = Modifier.size(34.dp),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        val isFiltered = selectedStatus != null || searchQuery.isNotBlank()
+                        Text(
+                            text = when {
+                                isFiltered && isUk -> "Замовлень за цим фільтром не знайдено"
+                                isFiltered -> "No orders match this filter"
+                                isUk -> "Замовлень поки що немає"
+                                else -> "No orders yet"
+                            },
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Medium
+                        )
+                        if (isFiltered) {
+                            OutlinedButton(
+                                onClick = {
+                                    onStatusSelected(null)
+                                    onSearchChange("")
+                                },
+                                shape = RoundedCornerShape(12.dp),
+                                border = BorderStroke(1.dp, AppTheme.colors.cardBorder)
+                            ) {
+                                Text(
+                                    text = if (isUk) "Скинути фільтри" else "Reset Filters",
+                                    color = MaterialTheme.colorScheme.primary,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                        }
+                    }
                 }
             }
             else -> {

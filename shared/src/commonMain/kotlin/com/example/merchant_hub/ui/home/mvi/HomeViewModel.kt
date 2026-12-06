@@ -43,6 +43,15 @@ class HomeViewModel(
                     )
                 }
             }
+            is HomeIntent.OpenOrdersWithFilter -> {
+                _state.update {
+                    it.copy(
+                        selectedTab = MainTab.ORDERS,
+                        ordersInitialStatusFilter = intent.status,
+                        ordersFilterVersion = it.ordersFilterVersion + 1
+                    )
+                }
+            }
             HomeIntent.ResetOnboarding -> {
                 resetOnboardingUseCase()
                 _state.update {

@@ -43,9 +43,9 @@ class OrdersViewModel(
 
     @OptIn(ExperimentalCoroutinesApi::class)
     val ordersFlow: Flow<PagingData<OrderItem>> = _state
-        .map { it.searchQuery }
+        .map { it.searchQuery to it.selectedStatus }
         .distinctUntilChanged()
-        .flatMapLatest { query ->
+        .flatMapLatest { (query, status) ->
             Pager(
                 config = PagingConfig(
                     pageSize = 6,
@@ -57,6 +57,7 @@ class OrdersViewModel(
                     OrdersPagingSource(
                         getOrdersPageUseCase = getOrdersPageUseCase,
                         query = query,
+                        statusFilter = status,
                         onTotalCountLoaded = { count ->
                             _state.update { it.copy(totalCount = count) }
                         }
@@ -70,6 +71,9 @@ class OrdersViewModel(
         when (intent) {
             is OrdersIntent.SearchQueryChanged -> {
                 _state.update { it.copy(searchQuery = intent.query) }
+            }
+            is OrdersIntent.StatusFilterSelected -> {
+                _state.update { it.copy(selectedStatus = intent.status) }
             }
             is OrdersIntent.SelectOrder -> selectOrder(intent.orderId, intent.fallback)
             is OrdersIntent.UpdateOrderStatus -> updateOrderStatus(intent.orderId, intent.newStatus)

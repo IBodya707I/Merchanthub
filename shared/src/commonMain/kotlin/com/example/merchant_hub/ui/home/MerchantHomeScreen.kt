@@ -4,6 +4,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.merchant_hub.core.localization.AppLanguage
+import com.example.merchant_hub.domain.model.OrderStatus
 import com.example.merchant_hub.ui.customers.CustomersScreen
 import com.example.merchant_hub.ui.dashboard.DashboardScreen
 import com.example.merchant_hub.ui.home.mvi.HomeEffect
@@ -76,7 +77,10 @@ fun MerchantHomeScreen(
                 DashboardScreen(
                     onNewOrderClick = onNewOrderClick,
                     onOpenOrders = {
-                        viewModel.handleIntent(HomeIntent.SelectTab(MainTab.ORDERS))
+                        viewModel.handleIntent(HomeIntent.OpenOrdersWithFilter(null))
+                    },
+                    onOpenPendingOrders = {
+                        viewModel.handleIntent(HomeIntent.OpenOrdersWithFilter(OrderStatus.PENDING))
                     },
                     onOpenSaved = {
                         viewModel.handleIntent(HomeIntent.SelectTab(MainTab.SAVED))
@@ -92,6 +96,8 @@ fun MerchantHomeScreen(
             MainTab.ORDERS -> {
                 OrdersAdaptiveScreen(
                     initialOrderId = activeOrderId,
+                    initialStatusFilter = state.ordersInitialStatusFilter,
+                    filterTriggerVersion = state.ordersFilterVersion,
                     onNewOrderClick = onNewOrderClick,
                     onOpenSaved = {
                         viewModel.handleIntent(HomeIntent.SelectTab(MainTab.SAVED))
