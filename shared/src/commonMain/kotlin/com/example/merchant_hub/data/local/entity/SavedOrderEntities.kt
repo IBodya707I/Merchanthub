@@ -9,7 +9,7 @@ import androidx.room3.PrimaryKey
 @Entity(tableName = "saved_orders")
 data class SavedOrderEntity(
     @PrimaryKey val id: String,
-    val orderCode: String,
+    val orderNumber: String,
     val status: String,
     val totalAmount: Double,
     val customerName: String,

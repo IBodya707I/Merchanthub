@@ -53,7 +53,7 @@ class SavedOrdersRepositoryImpl(
         savedOrderDao.insert(
             SavedOrderEntity(
                 id = order.id,
-                orderCode = order.orderNumber,
+                orderNumber = order.orderNumber,
                 status = order.status.name,
                 totalAmount = order.totalAmount,
                 customerName = order.customerName,
@@ -105,7 +105,7 @@ class SavedOrdersRepositoryImpl(
         return OrderItem(
             id = entity.id,
             version = entity.version,
-            orderNumber = entity.orderCode,
+            orderNumber = entity.orderNumber,
             timeAgo = entity.createdAt,
             status = status,
             customerName = entity.customerName,
