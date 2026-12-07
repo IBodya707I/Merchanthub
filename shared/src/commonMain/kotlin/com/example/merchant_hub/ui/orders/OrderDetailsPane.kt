@@ -1,6 +1,7 @@
 package com.example.merchant_hub.ui.orders
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -14,8 +15,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.merchant_hub.core.localization.AppLanguage
@@ -26,9 +29,11 @@ import com.example.merchant_hub.ui.auth.components.IconArrowBack
 import com.example.merchant_hub.ui.auth.components.IconLock
 import com.example.merchant_hub.ui.common.*
 import com.example.merchant_hub.ui.dashboard.OrderStatusPill
+import com.example.merchant_hub.ui.onboarding.components.IconClock
 import com.example.merchant_hub.ui.onboarding.components.IconHeadphones
 import com.example.merchant_hub.ui.onboarding.components.IconPhone
 import com.example.merchant_hub.ui.onboarding.components.IconPrinter
+import com.example.merchant_hub.ui.onboarding.components.PulsingStatusDot
 import com.example.merchant_hub.ui.theme.*
 
 @Composable
@@ -269,56 +274,370 @@ fun OrderDetailsPane(
 
 @Composable
 private fun StatusBannerCard(order: OrderItem, isUk: Boolean) {
-    val bg = when (order.status) {
-        OrderStatus.PENDING -> AppTheme.colors.badgeWarningBg
-        OrderStatus.CONFIRMED -> AppTheme.colors.badgeSuccessBg
-        OrderStatus.SHIPPED -> AppTheme.colors.badgeBrandBg
-        OrderStatus.CANCELLED -> Red100.copy(alpha = if (AppTheme.colors.isDark) 0.16f else 1f)
-    }
-    val border = when (order.status) {
-        OrderStatus.PENDING -> AppTheme.colors.badgeWarningBorder
-        OrderStatus.CONFIRMED -> AppTheme.colors.badgeSuccessBorder
-        OrderStatus.SHIPPED -> AppTheme.colors.badgeBrandBorder
-        OrderStatus.CANCELLED -> Red400.copy(alpha = 0.45f)
-    }
-
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
-            .background(bg)
-            .border(1.dp, border, RoundedCornerShape(18.dp))
+            .clip(RoundedCornerShape(20.dp))
+            .background(AppTheme.colors.cardBg)
+            .border(1.dp, AppTheme.colors.cardBorder, RoundedCornerShape(20.dp))
             .padding(14.dp)
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                OrderStatusPill(status = order.status, isUk = isUk)
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = order.orderNumber,
+                        style = AppTheme.typography.codeMedium,
+                        color = MaterialTheme.colorScheme.onBackground,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        IconClock(modifier = Modifier.size(11.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(
+                            text = order.timeAgo,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontSize = 11.sp
+                        )
+                    }
+                }
+
+                if (order.isPaid) {
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(AppTheme.colors.badgeBrandBg)
+                            .border(1.dp, AppTheme.colors.badgeBrandBorder, RoundedCornerShape(6.dp))
+                            .padding(horizontal = 9.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(
+                            text = "✓",
+                            color = AppTheme.colors.badgeBrandText,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = if (isUk) "ОПЛАЧЕНО" else "PAID",
+                            color = AppTheme.colors.badgeBrandText,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                } else {
+                    OrderStatusPill(status = order.status, isUk = isUk)
+                }
+            }
+
+            if (order.status == OrderStatus.CANCELLED) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Red100.copy(alpha = if (AppTheme.colors.isDark) 0.16f else 1f))
+                        .border(1.dp, Red400.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
+                        .padding(horizontal = 12.dp, vertical = 10.dp)
+                ) {
+                    Text(
+                        text = order.cancelReason ?: if (isUk) "Замовлення скасовано." else "Order cancelled.",
+                        color = if (AppTheme.colors.isDark) Red400 else Red500,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+            } else {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(AppTheme.colors.subCardBg)
+                        .border(1.dp, AppTheme.colors.subCardBorder, RoundedCornerShape(12.dp))
+                        .padding(horizontal = 10.dp, vertical = 8.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        when (order.status) {
+                            OrderStatus.PENDING -> {
+                                StatusTransitionChip(
+                                    dotColor = Amber500,
+                                    prefix = null,
+                                    label = if (isUk) "В обробці" else "Pending",
+                                    bg = AppTheme.colors.badgeWarningBg,
+                                    border = AppTheme.colors.badgeWarningBorder,
+                                    textColor = AppTheme.colors.badgeWarningText
+                                )
+                                Text(
+                                    text = "  →  ",
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                StatusTransitionChip(
+                                    dotColor = null,
+                                    prefix = "✓",
+                                    label = if (isUk) "Підтверджено" else "Confirmed",
+                                    bg = AppTheme.colors.cardBg,
+                                    border = AppTheme.colors.cardBorder,
+                                    textColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            OrderStatus.CONFIRMED -> {
+                                StatusTransitionChip(
+                                    dotColor = Amber500,
+                                    prefix = null,
+                                    label = if (isUk) "В обробці" else "Pending",
+                                    bg = AppTheme.colors.badgeWarningBg,
+                                    border = AppTheme.colors.badgeWarningBorder,
+                                    textColor = AppTheme.colors.badgeWarningText
+                                )
+                                Text(
+                                    text = "  →  ",
+                                    color = AppTheme.colors.badgeBrandText,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                StatusTransitionChip(
+                                    dotColor = null,
+                                    prefix = "✓",
+                                    label = if (isUk) "Підтверджено" else "Confirmed",
+                                    bg = AppTheme.colors.badgeBrandBg,
+                                    border = AppTheme.colors.badgeBrandBorder,
+                                    textColor = AppTheme.colors.badgeBrandText
+                                )
+                            }
+                            OrderStatus.SHIPPED -> {
+                                StatusTransitionChip(
+                                    dotColor = null,
+                                    prefix = "✓",
+                                    label = if (isUk) "Підтверджено" else "Confirmed",
+                                    bg = AppTheme.colors.badgeSuccessBg,
+                                    border = AppTheme.colors.badgeSuccessBorder,
+                                    textColor = AppTheme.colors.badgeSuccessText
+                                )
+                                Text(
+                                    text = "  →  ",
+                                    color = AppTheme.colors.badgeBrandText,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                StatusTransitionChip(
+                                    dotColor = null,
+                                    prefix = "✓",
+                                    label = if (isUk) "Відправлено" else "Shipped",
+                                    bg = AppTheme.colors.badgeBrandBg,
+                                    border = AppTheme.colors.badgeBrandBorder,
+                                    textColor = AppTheme.colors.badgeBrandText
+                                )
+                            }
+                            OrderStatus.CANCELLED -> Unit
+                        }
+                    }
+                }
+
+                OrderTimelineSection(order = order, isUk = isUk)
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(AppTheme.colors.subCardBg)
+                        .border(1.dp, AppTheme.colors.subCardBorder, RoundedCornerShape(50))
+                        .padding(horizontal = 9.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    PulsingStatusDot()
+                    Text(
+                        text = if (isUk) "АВТОСИНХРОНІЗАЦІЯ АКТИВНА" else "AUTO-SYNC ACTIVE",
+                        color = MaterialTheme.colorScheme.onSurface,
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 0.4.sp
+                    )
+                }
+
                 Text(
-                    text = order.timeAgo,
+                    text = "Merchant Hub • Live",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontSize = 12.sp
+                    fontSize = 11.sp
                 )
             }
-            Text(
-                text = when (order.status) {
-                    OrderStatus.PENDING -> if (isUk) "Очікує підтвердження менеджера для резерву товару та створення ТТН." else "Awaiting merchant confirmation to reserve stock and generate courier label."
-                    OrderStatus.CONFIRMED -> if (isUk) "Замовлення підтверджено, товар зарезервовано на складі." else "Order confirmed and stock reserved at warehouse."
-                    OrderStatus.SHIPPED -> if (isUk) "Посилку передано перевізнику. ТТН: ${order.trackingNumber ?: "—"}" else "Parcel handed to carrier. Tracking: ${order.trackingNumber ?: "—"}"
-                    OrderStatus.CANCELLED -> order.cancelReason ?: if (isUk) "Замовлення скасовано." else "Order cancelled."
-                },
-                color = MaterialTheme.colorScheme.onBackground,
-                fontSize = 13.sp,
-                lineHeight = 18.sp
+        }
+    }
+}
+
+@Composable
+private fun StatusTransitionChip(
+    dotColor: Color?,
+    prefix: String?,
+    label: String,
+    bg: Color,
+    border: Color,
+    textColor: Color
+) {
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(8.dp))
+            .background(bg)
+            .border(1.dp, border, RoundedCornerShape(8.dp))
+            .padding(horizontal = 8.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        if (dotColor != null) {
+            Box(
+                modifier = Modifier
+                    .size(6.dp)
+                    .clip(CircleShape)
+                    .background(dotColor)
             )
+        }
+        if (prefix != null) {
             Text(
-                text = "Merchant Hub • Live Terminal",
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                fontSize = 11.sp
+                text = prefix,
+                color = textColor,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold
             )
+        }
+        Text(
+            text = label,
+            color = textColor,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            softWrap = false
+        )
+    }
+}
+
+@Composable
+private fun OrderTimelineSection(order: OrderItem, isUk: Boolean) {
+    val activeStep = when (order.status) {
+        OrderStatus.PENDING -> 0
+        OrderStatus.CONFIRMED -> 1
+        OrderStatus.SHIPPED -> 3
+        OrderStatus.CANCELLED -> 0
+    }
+    val stepTitles = listOf(
+        if (isUk) "Розміщено" else "Placed",
+        if (isUk) "Підтверджено" else "Confirmed",
+        if (isUk) "Спаковано" else "Packed",
+        if (isUk) "Відправлено" else "Shipped"
+    )
+    val trackNeutralColor = AppTheme.colors.trackNeutral
+    val activeTrackColor = AppTheme.colors.chartStroke
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 6.dp)
+    ) {
+        Canvas(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(20.dp)
+        ) {
+            val stepW = size.width / 4f
+            val centerY = size.height / 2f
+            val startX = stepW * 0.5f
+            val endX = stepW * 3.5f
+            val activeEndX = stepW * (activeStep + 0.5f)
+            val strokeWidthPx = 2.dp.toPx()
+
+            drawLine(
+                color = trackNeutralColor,
+                start = Offset(startX, centerY),
+                end = Offset(endX, centerY),
+                strokeWidth = strokeWidthPx
+            )
+
+            if (activeEndX > startX) {
+                drawLine(
+                    color = activeTrackColor,
+                    start = Offset(startX, centerY),
+                    end = Offset(activeEndX, centerY),
+                    strokeWidth = strokeWidthPx
+                )
+            }
+        }
+
+        Row(modifier = Modifier.fillMaxWidth()) {
+            stepTitles.forEachIndexed { index, title ->
+                val isCompleted = index <= activeStep
+                val isCurrent = index == activeStep
+                val subtitle = when {
+                    index == 0 -> order.timeAgo
+                    isCompleted -> "✓"
+                    else -> "—"
+                }
+
+                Column(
+                    modifier = Modifier.weight(1f),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    val dotModifier = Modifier
+                        .size(20.dp)
+                        .clip(CircleShape)
+                        .background(if (isCompleted) AppTheme.colors.chartStroke else AppTheme.colors.inactiveDotBg)
+                        .let { mod ->
+                            if (isCurrent) mod.border(3.dp, AppTheme.colors.badgeBrandBorder, CircleShape) else mod
+                        }
+                    Box(
+                        modifier = dotModifier,
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(if (isCompleted) 6.dp else 5.dp)
+                                .clip(CircleShape)
+                                .background(if (isCompleted) Color.White else AppTheme.colors.inactiveDotCenter)
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = title,
+                        color = when {
+                            isCurrent -> AppTheme.colors.badgeBrandText
+                            isCompleted -> MaterialTheme.colorScheme.onSurface
+                            else -> MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        fontSize = 9.sp,
+                        fontWeight = if (isCurrent) FontWeight.Bold else if (isCompleted) FontWeight.SemiBold else FontWeight.Medium,
+                        maxLines = 1,
+                        softWrap = false,
+                        textAlign = TextAlign.Center
+                    )
+                    Text(
+                        text = subtitle,
+                        color = when {
+                            isCurrent -> AppTheme.colors.badgeBrandText
+                            isCompleted -> MaterialTheme.colorScheme.onSurfaceVariant
+                            else -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                        },
+                        fontSize = 9.sp,
+                        style = AppTheme.typography.labelBadge,
+                        textAlign = TextAlign.Center,
+                        maxLines = 1
+                    )
+                }
+            }
         }
     }
 }

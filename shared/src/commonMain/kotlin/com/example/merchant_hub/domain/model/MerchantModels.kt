@@ -77,7 +77,12 @@ data class CustomerItem(
     val statusNote: String,
     val statusActionLabel: String? = null,
     val phone: String,
-    val email: String
+    val email: String,
+    val avgCheck: Double = 0.0,
+    val repeatRatePercent: Int = 0,
+    val lastOrderNumber: String? = null,
+    val lastOrderAmount: Double? = null,
+    val lastOrderStatus: OrderStatus? = null
 )
 
 data class CatalogProduct(
