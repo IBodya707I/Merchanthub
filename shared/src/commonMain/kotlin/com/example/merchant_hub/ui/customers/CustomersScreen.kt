@@ -28,11 +28,13 @@ import com.example.merchant_hub.core.localization.LocalAppLanguage
 import com.example.merchant_hub.domain.model.CustomerItem
 import com.example.merchant_hub.domain.model.CustomerTier
 import com.example.merchant_hub.ui.common.*
+import com.example.merchant_hub.ui.customers.mvi.CustomersEffect
 import com.example.merchant_hub.ui.customers.mvi.CustomersIntent
 import com.example.merchant_hub.ui.customers.mvi.CustomersViewModel
 import com.example.merchant_hub.ui.onboarding.components.IconTrendingUp
 import com.example.merchant_hub.ui.onboarding.components.IconUser
 import com.example.merchant_hub.ui.theme.*
+import kotlinx.coroutines.flow.collectLatest
 import org.koin.compose.viewmodel.koinViewModel
 
 @Composable
@@ -44,6 +46,23 @@ fun CustomersScreen(
     val uiState by viewModel.state.collectAsStateWithLifecycle()
     val windowSizeClass = currentWindowAdaptiveInfo().windowSizeClass
     val isWide = windowSizeClass.isWidthAtLeastBreakpoint(780)
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    LaunchedEffect(viewModel, isUk) {
+        viewModel.effect.collectLatest { effect ->
+            when (effect) {
+                CustomersEffect.CustomerCreated -> {
+                    snackbarHostState.showSnackbar(
+                        if (isUk) "Клієнта створено" else "Customer created"
+                    )
+                }
+                is CustomersEffect.ShowError -> {
+                    val info = formatUiError(effect.message, isUk)
+                    snackbarHostState.showSnackbar("${info.title}: ${info.description}")
+                }
+            }
+        }
+    }
 
     val customers = uiState.customers
     val totalCustomersCount = uiState.totalCustomersCount
@@ -282,7 +301,7 @@ fun CustomersScreen(
         }
 
         FloatingActionButton(
-            onClick = {},
+            onClick = { viewModel.handleIntent(CustomersIntent.OpenCreateDialog) },
             containerColor = AppTheme.colors.primaryButton,
             contentColor = Color.White,
             shape = CircleShape,
@@ -292,6 +311,31 @@ fun CustomersScreen(
         ) {
             IconPlus(modifier = Modifier.size(22.dp), tint = Color.White)
         }
+
+        SnackbarHost(
+            hostState = snackbarHostState,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(16.dp)
+        )
+    }
+
+    if (uiState.isCreateDialogVisible) {
+        CreateCustomerDialog(
+            isUk = isUk,
+            isSubmitting = uiState.isCreatingCustomer,
+            errorMessage = uiState.createErrorMessage,
+            onDismiss = { viewModel.handleIntent(CustomersIntent.DismissCreateDialog) },
+            onConfirm = { fullName, phone, email ->
+                viewModel.handleIntent(
+                    CustomersIntent.CreateCustomer(
+                        fullName = fullName,
+                        phone = phone,
+                        email = email
+                    )
+                )
+            }
+        )
     }
 }
 

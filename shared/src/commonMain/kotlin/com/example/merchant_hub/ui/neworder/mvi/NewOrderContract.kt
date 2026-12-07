@@ -18,7 +18,10 @@ data class NewOrderState(
     val destination: String = "Відділення #42, вул. Січових Стрільців, 14",
     val notes: String = "",
     val isSubmitting: Boolean = false,
-    val errorMessage: String? = null
+    val errorMessage: String? = null,
+    val isCreateCustomerDialogVisible: Boolean = false,
+    val isCreatingCustomer: Boolean = false,
+    val createCustomerError: String? = null
 )
 
 sealed interface NewOrderIntent {
@@ -26,6 +29,13 @@ sealed interface NewOrderIntent {
     data object ToggleCustomerPicker : NewOrderIntent
     data class CustomerQueryChanged(val query: String) : NewOrderIntent
     data class SelectCustomer(val customerId: String) : NewOrderIntent
+    data object OpenCreateCustomerDialog : NewOrderIntent
+    data object DismissCreateCustomerDialog : NewOrderIntent
+    data class CreateCustomer(
+        val fullName: String,
+        val phone: String,
+        val email: String
+    ) : NewOrderIntent
     data object ToggleProductPicker : NewOrderIntent
     data class ProductQueryChanged(val query: String) : NewOrderIntent
     data class AddCatalogProduct(val productId: String) : NewOrderIntent

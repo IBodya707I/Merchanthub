@@ -250,6 +250,24 @@ fun NewOrderScreen(
             }
         }
     }
+
+    if (uiState.isCreateCustomerDialogVisible) {
+        CreateCustomerDialog(
+            isUk = isUk,
+            isSubmitting = uiState.isCreatingCustomer,
+            errorMessage = uiState.createCustomerError,
+            onDismiss = { viewModel.handleIntent(NewOrderIntent.DismissCreateCustomerDialog) },
+            onConfirm = { fullName, phone, email ->
+                viewModel.handleIntent(
+                    NewOrderIntent.CreateCustomer(
+                        fullName = fullName,
+                        phone = phone,
+                        email = email
+                    )
+                )
+            }
+        )
+    }
 }
 
 @Composable
@@ -339,12 +357,34 @@ private fun CustomerSection(
                         .padding(horizontal = 6.dp, vertical = 2.dp)
                 )
             }
-            Text(
-                text = "${if (isUk) "Доступно" else "Available"} (${uiState.customers.size})",
-                color = MaterialTheme.colorScheme.primary,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.SemiBold
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    text = "${if (isUk) "Доступно" else "Available"} (${uiState.customers.size})",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Medium
+                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(AppTheme.colors.badgeBrandBg)
+                        .clickable { onIntent(NewOrderIntent.OpenCreateCustomerDialog) }
+                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                ) {
+                    IconPlus(modifier = Modifier.size(12.dp), tint = AppTheme.colors.badgeBrandText)
+                    Text(
+                        text = if (isUk) "Новий клієнт" else "New Customer",
+                        color = AppTheme.colors.badgeBrandText,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
         }
 
         if (selectedCustomer != null) {
@@ -452,23 +492,49 @@ private fun CustomerSection(
                 }
             }
         } else {
-            OutlinedButton(
-                onClick = { onIntent(NewOrderIntent.ToggleCustomerPicker) },
+            Row(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(14.dp),
-                border = BorderStroke(1.dp, AppTheme.colors.cardBorder)
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                OutlinedButton(
+                    onClick = { onIntent(NewOrderIntent.ToggleCustomerPicker) },
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(14.dp),
+                    border = BorderStroke(1.dp, AppTheme.colors.cardBorder)
                 ) {
-                    IconSearch(modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
-                    Text(
-                        text = if (isUk) "Обрати клієнта" else "Select Customer",
-                        color = MaterialTheme.colorScheme.primary,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        IconSearch(modifier = Modifier.size(15.dp), tint = MaterialTheme.colorScheme.primary)
+                        Text(
+                            text = if (isUk) "Обрати" else "Select",
+                            color = MaterialTheme.colorScheme.primary,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+                Button(
+                    onClick = { onIntent(NewOrderIntent.OpenCreateCustomerDialog) },
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = AppTheme.colors.primaryButton,
+                        contentColor = Color.White
                     )
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        IconPlus(modifier = Modifier.size(15.dp), tint = Color.White)
+                        Text(
+                            text = if (isUk) "Створити" else "Create",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
                 }
             }
         }

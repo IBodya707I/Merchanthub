@@ -77,6 +77,15 @@ data class CustomerApiDto(
 )
 
 @Serializable
+data class CreateCustomerApiDto(
+    val storeId: String,
+    val phone: String,
+    val email: String? = null,
+    val fullName: String,
+    val password: String? = null
+)
+
+@Serializable
 data class ProductImageApiDto(
     val id: String = "",
     val url: String = "",
