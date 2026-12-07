@@ -343,13 +343,33 @@ class MerchantRepositoryImpl(
 
             val mapped = apiService.getCustomers(storeId).map { dto ->
                 val customerOrders = ordersByCustomer[dto.id].orEmpty()
-                val ltv = customerOrders.sumOf { it.totalAmount }
+                    .sortedByDescending { it.createdAt.orEmpty() }
+                val nonCancelled = customerOrders.filter { !it.status.equals("Cancelled", ignoreCase = true) }
+                val ltv = nonCancelled.sumOf { it.totalAmount }
+                val avgCheck = if (nonCancelled.isNotEmpty()) ltv / nonCancelled.size else 0.0
+                val repeatRatePercent = when {
+                    customerOrders.size >= 4 -> 94
+                    customerOrders.size == 3 -> 82
+                    customerOrders.size == 2 -> 64
+                    customerOrders.size == 1 -> 28
+                    else -> 0
+                }
+                val latestOrder = customerOrders.firstOrNull()
+                val latestOrderStatus = latestOrder?.status?.lowercase()?.let { status ->
+                    when (status) {
+                        "submitted" -> OrderStatus.PENDING
+                        "paid", "confirmed", "approved" -> OrderStatus.CONFIRMED
+                        "shipped", "delivered" -> OrderStatus.SHIPPED
+                        "cancelled" -> OrderStatus.CANCELLED
+                        else -> OrderStatus.PENDING
+                    }
+                }
                 val tier = when {
                     ltv >= 10000.0 || customerOrders.size >= 3 -> CustomerTier.VIP
                     dto.isRegistered || customerOrders.size >= 1 -> CustomerTier.REGULAR
                     else -> CustomerTier.NEW
                 }
-                val city = customerOrders.firstOrNull()?.details?.city?.takeIf { it.isNotBlank() } ?: "Київ"
+                val city = latestOrder?.details?.city?.takeIf { it.isNotBlank() } ?: "Київ"
                 CustomerItem(
                     id = dto.id,
                     fullName = dto.fullName.ifBlank { "Customer" },
@@ -360,11 +380,16 @@ class MerchantRepositoryImpl(
                     joinedDate = dto.createdAt?.take(10) ?: "2026",
                     ltv = ltv,
                     repeatRate = if (customerOrders.size >= 2) "Повторний покупець" else null,
-                    lastOrderAgo = customerOrders.firstOrNull()?.createdAt?.take(10),
+                    lastOrderAgo = latestOrder?.createdAt?.take(10),
                     statusNote = dto.email ?: dto.phone,
                     statusActionLabel = if (dto.isRegistered) "Зареєстрований" else "Гість",
                     phone = dto.phone,
-                    email = dto.email.orEmpty()
+                    email = dto.email.orEmpty(),
+                    avgCheck = avgCheck,
+                    repeatRatePercent = repeatRatePercent,
+                    lastOrderNumber = latestOrder?.let { "#ORD-${it.id.takeLast(6).uppercase()}" },
+                    lastOrderAmount = latestOrder?.totalAmount,
+                    lastOrderStatus = latestOrderStatus
                 )
             }
 

@@ -18,8 +18,10 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -27,12 +29,16 @@ import com.example.merchant_hub.core.localization.AppLanguage
 import com.example.merchant_hub.core.localization.LocalAppLanguage
 import com.example.merchant_hub.domain.model.CustomerItem
 import com.example.merchant_hub.domain.model.CustomerTier
+import com.example.merchant_hub.domain.model.OrderStatus
 import com.example.merchant_hub.ui.common.*
 import com.example.merchant_hub.ui.customers.mvi.CustomersEffect
 import com.example.merchant_hub.ui.customers.mvi.CustomersIntent
 import com.example.merchant_hub.ui.customers.mvi.CustomersViewModel
+import com.example.merchant_hub.ui.onboarding.components.IconMail
+import com.example.merchant_hub.ui.onboarding.components.IconPhone
 import com.example.merchant_hub.ui.onboarding.components.IconTrendingUp
 import com.example.merchant_hub.ui.onboarding.components.IconUser
+import com.example.merchant_hub.ui.onboarding.components.PulsingStatusDot
 import com.example.merchant_hub.ui.theme.*
 import kotlinx.coroutines.flow.collectLatest
 import org.koin.compose.viewmodel.koinViewModel
@@ -368,6 +374,13 @@ private fun CustomerCard(
     customer: CustomerItem,
     isUk: Boolean
 ) {
+    val rateLabel = when {
+        customer.repeatRatePercent >= 80 -> if (isUk) "Високий" else "High"
+        customer.repeatRatePercent >= 50 -> if (isUk) "Середній" else "Medium"
+        customer.repeatRatePercent > 0 -> if (isUk) "Початковий" else "Starter"
+        else -> if (isUk) "Новий" else "New"
+    }
+
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -380,100 +393,381 @@ private fun CustomerCard(
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.Top
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(
                     modifier = Modifier.weight(1f),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(44.dp)
+                            .size(42.dp)
                             .clip(CircleShape)
-                            .background(AppTheme.colors.badgeBrandBg),
+                            .background(MaterialTheme.colorScheme.primary),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
                             text = customer.initials,
-                            color = AppTheme.colors.badgeBrandText,
+                            color = Color.White,
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Bold
                         )
                     }
 
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(
                             text = customer.fullName,
                             color = MaterialTheme.colorScheme.onBackground,
                             fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            if (customer.ordersCount > 0) {
+                                PulsingStatusDot()
+                            } else {
+                                Box(
+                                    modifier = Modifier
+                                        .size(6.dp)
+                                        .clip(CircleShape)
+                                        .background(Emerald500)
+                                )
+                            }
+                            Text(
+                                text = "${if (isUk) "Активний" else "Active"} • ${customer.city}",
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontSize = 11.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.width(8.dp))
+                TierBadge(tier = customer.tier, isUk = isUk)
+            }
+
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(AppTheme.colors.subCardBg)
+                    .border(1.dp, AppTheme.colors.subCardBorder, RoundedCornerShape(12.dp))
+                    .padding(10.dp)
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            IconPhone(modifier = Modifier.size(12.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(
+                                text = if (isUk) "Телефон" else "Phone",
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontSize = 11.sp
+                            )
+                        }
+                        Text(
+                            text = customer.phone.ifBlank { "—" },
+                            style = AppTheme.typography.codeMedium,
+                            color = MaterialTheme.colorScheme.onBackground,
+                            fontSize = 11.sp,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            IconMail(modifier = Modifier.size(12.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(
+                                text = "Email",
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontSize = 11.sp
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Text(
+                            text = customer.email.ifBlank { "—" },
+                            style = AppTheme.typography.codeMedium,
+                            color = MaterialTheme.colorScheme.onBackground,
+                            fontSize = 11.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(AppTheme.colors.subCardBg)
+                        .border(1.dp, AppTheme.colors.subCardBorder, RoundedCornerShape(12.dp))
+                        .padding(10.dp)
+                ) {
+                    Column {
+                        Text(
+                            text = if (isUk) "Усього замовлень" else "Total Orders",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1
+                        )
+                        Spacer(modifier = Modifier.height(3.dp))
+                        Text(
+                            text = "${customer.ordersCount} ${if (isUk) "зам." else "orders"}",
+                            style = AppTheme.typography.codeMedium,
+                            color = MaterialTheme.colorScheme.onBackground,
+                            fontSize = 16.sp,
                             fontWeight = FontWeight.Bold
                         )
-                        TierBadge(tier = customer.tier, isUk = isUk)
                         Text(
-                            text = "${customer.city} • ${customer.ordersCount} ${if (isUk) "зам." else "orders"} • ${customer.joinedDate}",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontSize = 11.sp
+                            text = "${if (isUk) "Сер. чек" else "Avg check"} ${formatUah(customer.avgCheck, showDecimals = false)}",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f),
+                            fontSize = 10.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
 
-                Column(
-                    horizontalAlignment = Alignment.End,
-                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(AppTheme.colors.badgeSuccessBg)
+                        .border(1.dp, AppTheme.colors.badgeSuccessBorder, RoundedCornerShape(12.dp))
+                        .padding(10.dp)
                 ) {
-                    Text(
-                        text = "LTV",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    Text(
-                        text = formatUah(customer.ltv, showDecimals = false),
-                        style = AppTheme.typography.codeMedium,
-                        color = MaterialTheme.colorScheme.onBackground,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        softWrap = false
-                    )
+                    Column {
+                        Text(
+                            text = if (isUk) "Пожиттєва цінність (LTV)" else "Lifetime Value (LTV)",
+                            color = AppTheme.colors.badgeSuccessText,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Spacer(modifier = Modifier.height(3.dp))
+                        Text(
+                            text = formatUah(customer.ltv, showDecimals = false),
+                            style = AppTheme.typography.codeMedium,
+                            color = AppTheme.colors.badgeSuccessText,
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1
+                        )
+                        Text(
+                            text = "${if (isUk) "з" else "since"} ${customer.joinedDate}",
+                            color = AppTheme.colors.badgeSuccessText.copy(alpha = 0.8f),
+                            fontSize = 10.sp,
+                            maxLines = 1
+                        )
+                    }
                 }
             }
 
-            HorizontalDivider(color = AppTheme.colors.subCardBorder, thickness = 1.dp)
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(AppTheme.colors.subCardBg)
+                    .border(1.dp, AppTheme.colors.subCardBorder, RoundedCornerShape(12.dp))
+                    .padding(10.dp)
             ) {
-                Text(
-                    text = customer.repeatRate ?: customer.statusNote,
-                    color = if (customer.repeatRate != null) Emerald500 else MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Medium,
-                    modifier = Modifier.weight(1f)
-                )
-                Text(
-                    text = customer.lastOrderAgo ?: customer.statusActionLabel ?: "",
-                    color = MaterialTheme.colorScheme.primary,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    softWrap = false,
-                    modifier = Modifier.padding(start = 8.dp)
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = if (isUk) "Повторні замовлення" else "Repeat Orders",
+                            color = MaterialTheme.colorScheme.onBackground,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(
+                            text = "${customer.repeatRatePercent}% $rateLabel",
+                            color = if (customer.repeatRatePercent > 0) Emerald500 else MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(6.dp)
+                            .clip(RoundedCornerShape(50))
+                            .background(AppTheme.colors.trackNeutral)
+                    ) {
+                        val fraction = (customer.repeatRatePercent / 100f).coerceIn(0f, 1f)
+                        if (fraction > 0f) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth(fraction)
+                                    .fillMaxHeight()
+                                    .clip(RoundedCornerShape(50))
+                                    .background(Emerald500)
+                            )
+                        }
+                    }
+                }
+            }
+
+            val lastNumber = customer.lastOrderNumber
+            if (lastNumber != null) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(AppTheme.colors.subCardBg)
+                        .border(1.dp, AppTheme.colors.subCardBorder, RoundedCornerShape(12.dp))
+                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f, fill = false)) {
+                        Text(
+                            text = "${if (isUk) "Останнє замовлення" else "Last order"}${customer.lastOrderAgo?.let { " • $it" } ?: ""}",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontSize = 9.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = lastNumber,
+                            style = AppTheme.typography.codeMedium,
+                            color = MaterialTheme.colorScheme.onBackground,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = formatUah(customer.lastOrderAmount ?: 0.0),
+                            style = AppTheme.typography.codeMedium,
+                            color = MaterialTheme.colorScheme.onBackground,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                        LastOrderMiniBadge(status = customer.lastOrderStatus, isUk = isUk)
+                    }
+                }
             }
         }
     }
 }
 
 @Composable
+private fun LastOrderMiniBadge(status: OrderStatus?, isUk: Boolean) {
+    val (bg, border, textColor, label) = when (status) {
+        OrderStatus.CONFIRMED -> listOf(
+            AppTheme.colors.badgeSuccessBg,
+            AppTheme.colors.badgeSuccessBorder,
+            AppTheme.colors.badgeSuccessText,
+            if (isUk) "ПІДТВЕРДЖЕНО" else "CONFIRMED"
+        )
+        OrderStatus.SHIPPED -> listOf(
+            AppTheme.colors.badgeBrandBg,
+            AppTheme.colors.badgeBrandBorder,
+            AppTheme.colors.badgeBrandText,
+            if (isUk) "ВІДПРАВЛЕНО" else "SHIPPED"
+        )
+        OrderStatus.CANCELLED -> listOf(
+            Red100.copy(alpha = if (AppTheme.colors.isDark) 0.16f else 1f),
+            Red400.copy(alpha = 0.45f),
+            if (AppTheme.colors.isDark) Red400 else Red500,
+            if (isUk) "СКАСОВАНО" else "CANCELLED"
+        )
+        OrderStatus.PENDING, null -> listOf(
+            AppTheme.colors.badgeWarningBg,
+            AppTheme.colors.badgeWarningBorder,
+            AppTheme.colors.badgeWarningText,
+            if (isUk) "В ОБРОБЦІ" else "PENDING"
+        )
+    }
+
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(4.dp))
+            .background(bg as Color)
+            .border(1.dp, border as Color, RoundedCornerShape(4.dp))
+            .padding(horizontal = 6.dp, vertical = 2.dp)
+    ) {
+        Text(
+            text = label as String,
+            color = textColor as Color,
+            fontSize = 8.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            softWrap = false
+        )
+    }
+}
+
+@Composable
 private fun TierBadge(tier: CustomerTier, isUk: Boolean) {
+    if (tier == CustomerTier.VIP) {
+        Row(
+            modifier = Modifier
+                .clip(RoundedCornerShape(50))
+                .background(
+                    Brush.horizontalGradient(
+                        listOf(Color(0xFFFBBF24), Color(0xFFF59E0B))
+                    )
+                )
+                .border(1.dp, Color(0xFFF59E0B), RoundedCornerShape(50))
+                .padding(horizontal = 10.dp, vertical = 5.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("★", color = Color(0xFF451A03), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            Spacer(modifier = Modifier.width(4.dp))
+            Text(
+                text = if (isUk) "VIP Рівень" else "VIP Tier",
+                color = Color(0xFF451A03),
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold
+            )
+        }
+        return
+    }
+
     val (bg, text, label) = when (tier) {
-        CustomerTier.VIP -> Triple(Amber100, Color(0xFF92400E), "★ VIP Tier")
         CustomerTier.REGULAR -> Triple(AppTheme.colors.badgeBrandBg, AppTheme.colors.badgeBrandText, if (isUk) "Постійний" else "Regular")
         CustomerTier.NEW -> Triple(AppTheme.colors.badgeSuccessBg, AppTheme.colors.badgeSuccessText, if (isUk) "Новий покупець" else "New Buyer")
+        CustomerTier.VIP -> Triple(Amber100, Color(0xFF451A03), "VIP")
     }
     Text(
         text = label,
@@ -481,8 +775,8 @@ private fun TierBadge(tier: CustomerTier, isUk: Boolean) {
         fontSize = 10.sp,
         fontWeight = FontWeight.Bold,
         modifier = Modifier
-            .clip(RoundedCornerShape(6.dp))
+            .clip(RoundedCornerShape(50))
             .background(bg)
-            .padding(horizontal = 7.dp, vertical = 2.dp)
+            .padding(horizontal = 9.dp, vertical = 4.dp)
     )
 }
