@@ -57,6 +57,7 @@ val appModule = module {
     factory { UpdateOrderStatusUseCase(get()) }
     factory { GetDashboardSummaryUseCase(get()) }
     factory { GetCustomersPageUseCase(get()) }
+    factory { CreateCustomerUseCase(get()) }
     factory { GetCatalogProductsUseCase(get()) }
     factory { CreateOrderUseCase(get()) }
     factory { ObserveSavedOrdersUseCase(get()) }
@@ -70,6 +71,6 @@ val appModule = module {
     viewModel { DashboardViewModel(get(), get()) }
     viewModel { OrdersViewModel(get(), get(), get(), get(), get(), get()) }
     viewModel { SavedOrdersViewModel(get(), get(), get(), get()) }
-    viewModel { CustomersViewModel(get()) }
-    viewModel { NewOrderViewModel(get(), get(), get()) }
+    viewModel { CustomersViewModel(get(), get()) }
+    viewModel { NewOrderViewModel(get(), get(), get(), get()) }
 }

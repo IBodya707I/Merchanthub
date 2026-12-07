@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.merchant_hub.domain.model.FulfillmentMethod
 import com.example.merchant_hub.domain.model.OrderLineItem
+import com.example.merchant_hub.domain.usecase.CreateCustomerUseCase
 import com.example.merchant_hub.domain.usecase.CreateOrderUseCase
 import com.example.merchant_hub.domain.usecase.GetCatalogProductsUseCase
 import com.example.merchant_hub.domain.usecase.GetCustomersPageUseCase
@@ -19,7 +20,8 @@ import kotlinx.coroutines.launch
 class NewOrderViewModel(
     private val getCatalogProductsUseCase: GetCatalogProductsUseCase,
     private val getCustomersPageUseCase: GetCustomersPageUseCase,
-    private val createOrderUseCase: CreateOrderUseCase
+    private val createOrderUseCase: CreateOrderUseCase,
+    private val createCustomerUseCase: CreateCustomerUseCase
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(NewOrderState())
@@ -54,6 +56,27 @@ class NewOrderViewModel(
                         customerQuery = ""
                     )
                 }
+            }
+            NewOrderIntent.OpenCreateCustomerDialog -> {
+                _state.update {
+                    it.copy(
+                        isCreateCustomerDialogVisible = true,
+                        createCustomerError = null
+                    )
+                }
+            }
+            NewOrderIntent.DismissCreateCustomerDialog -> {
+                if (!_state.value.isCreatingCustomer) {
+                    _state.update {
+                        it.copy(
+                            isCreateCustomerDialogVisible = false,
+                            createCustomerError = null
+                        )
+                    }
+                }
+            }
+            is NewOrderIntent.CreateCustomer -> {
+                createCustomer(intent.fullName, intent.phone, intent.email)
             }
             NewOrderIntent.ToggleProductPicker -> {
                 _state.update {
@@ -211,6 +234,39 @@ class NewOrderViewModel(
                 isSubmitting = false,
                 errorMessage = null
             )
+        }
+    }
+
+    private fun createCustomer(fullName: String, phone: String, email: String) {
+        if (_state.value.isCreatingCustomer) return
+        _state.update { it.copy(isCreatingCustomer = true, createCustomerError = null) }
+        viewModelScope.launch {
+            createCustomerUseCase(
+                fullName = fullName,
+                phone = phone,
+                email = email.takeIf { it.isNotBlank() }
+            ).onSuccess { created ->
+                _state.update { current ->
+                    val updatedList = listOf(created) + current.customers.filterNot { it.id == created.id }
+                    current.copy(
+                        customers = updatedList,
+                        selectedCustomerId = created.id,
+                        customerQuery = "",
+                        isCustomerPickerExpanded = false,
+                        isCreateCustomerDialogVisible = false,
+                        isCreatingCustomer = false,
+                        createCustomerError = null
+                    )
+                }
+            }.onFailure { error ->
+                val message = error.message?.takeIf { it.isNotBlank() } ?: "Failed to create customer"
+                _state.update {
+                    it.copy(
+                        isCreatingCustomer = false,
+                        createCustomerError = message
+                    )
+                }
+            }
         }
     }
 

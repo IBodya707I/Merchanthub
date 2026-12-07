@@ -19,6 +19,11 @@ interface MerchantRepository {
         tierFilter: CustomerTier? = null,
         cityFilter: String? = null
     ): Result<PaginatedResponse<CustomerItem>>
+    suspend fun createCustomer(
+        fullName: String,
+        phone: String,
+        email: String? = null
+    ): Result<CustomerItem>
     suspend fun getCatalogProducts(): Result<List<CatalogProduct>>
     suspend fun createOrder(
         customer: CustomerItem,

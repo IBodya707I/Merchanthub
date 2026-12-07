@@ -114,6 +114,16 @@ class LiveMerchantApiService(
         return if (response.status.isSuccess()) response.body() else emptyList()
     }
 
+    suspend fun createCustomer(request: CreateCustomerApiDto): CustomerApiDto {
+        val response = httpClient.post("/api/customers") {
+            setBody(request)
+        }
+        if (!response.status.isSuccess()) {
+            throw AuthApiException(extractError(response, "Create customer failed (${response.status.value})"))
+        }
+        return response.body()
+    }
+
     suspend fun getStoreName(storeId: String): String? {
         return runCatching {
             val response = httpClient.get("/api/stores/$storeId")

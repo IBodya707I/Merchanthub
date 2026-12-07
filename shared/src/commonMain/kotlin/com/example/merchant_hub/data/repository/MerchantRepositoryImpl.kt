@@ -394,6 +394,51 @@ class MerchantRepositoryImpl(
         }
     }
 
+    override suspend fun createCustomer(
+        fullName: String,
+        phone: String,
+        email: String?
+    ): Result<CustomerItem> {
+        return runCatching {
+            val cleanName = fullName.trim()
+            if (cleanName.length < 2) {
+                throw IllegalArgumentException("Name must be at least 2 characters")
+            }
+            val digits = phone.filter { it.isDigit() }
+            val cleanPhone = when {
+                digits.startsWith("0") && digits.length == 10 -> "+38$digits"
+                digits.length in 8..15 && !digits.startsWith("0") -> "+$digits"
+                else -> throw IllegalArgumentException("Enter a valid phone number, e.g. +380501234567")
+            }
+            val cleanEmail = email?.trim()?.takeIf { it.isNotBlank() }
+            val dto = apiService.createCustomer(
+                CreateCustomerApiDto(
+                    storeId = storeId,
+                    phone = cleanPhone,
+                    email = cleanEmail,
+                    fullName = cleanName
+                )
+            )
+            val resolvedName = dto.fullName.ifBlank { cleanName }
+            CustomerItem(
+                id = dto.id,
+                fullName = resolvedName,
+                initials = extractInitials(resolvedName),
+                tier = CustomerTier.NEW,
+                city = "Київ",
+                ordersCount = 0,
+                joinedDate = dto.createdAt?.take(10) ?: "2026",
+                ltv = 0.0,
+                repeatRate = null,
+                lastOrderAgo = null,
+                statusNote = dto.email ?: dto.phone,
+                statusActionLabel = if (dto.isRegistered) "Зареєстрований" else "Гість",
+                phone = dto.phone,
+                email = dto.email.orEmpty()
+            )
+        }
+    }
+
     private suspend fun getProductsMap(): Map<String, CatalogProduct> {
         val existing = cachedProductsById
         if (existing.isNotEmpty()) return existing
