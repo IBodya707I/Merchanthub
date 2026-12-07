@@ -16,6 +16,7 @@ sealed interface HomeIntent {
     data class SelectTab(val tab: MainTab) : HomeIntent
     data class OpenOrder(val orderId: String) : HomeIntent
     data class OpenOrdersWithFilter(val status: OrderStatus?) : HomeIntent
+    data object ClearActiveOrder : HomeIntent
     data object ResetOnboarding : HomeIntent
     data object Logout : HomeIntent
 }

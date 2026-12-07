@@ -33,7 +33,12 @@ class HomeViewModel(
                 _state.update { it.copy(isOnboardingCompleted = isOnboardingCompletedUseCase()) }
             }
             is HomeIntent.SelectTab -> {
-                _state.update { it.copy(selectedTab = intent.tab) }
+                _state.update {
+                    it.copy(
+                        selectedTab = intent.tab,
+                        activeOrderId = null
+                    )
+                }
             }
             is HomeIntent.OpenOrder -> {
                 _state.update {
@@ -47,10 +52,14 @@ class HomeViewModel(
                 _state.update {
                     it.copy(
                         selectedTab = MainTab.ORDERS,
+                        activeOrderId = null,
                         ordersInitialStatusFilter = intent.status,
                         ordersFilterVersion = it.ordersFilterVersion + 1
                     )
                 }
+            }
+            HomeIntent.ClearActiveOrder -> {
+                _state.update { it.copy(activeOrderId = null) }
             }
             HomeIntent.ResetOnboarding -> {
                 resetOnboardingUseCase()

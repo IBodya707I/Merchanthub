@@ -96,6 +96,9 @@ fun MerchantHomeScreen(
             MainTab.ORDERS -> {
                 OrdersAdaptiveScreen(
                     initialOrderId = activeOrderId,
+                    onInitialOrderConsumed = {
+                        viewModel.handleIntent(HomeIntent.ClearActiveOrder)
+                    },
                     initialStatusFilter = state.ordersInitialStatusFilter,
                     filterTriggerVersion = state.ordersFilterVersion,
                     onNewOrderClick = onNewOrderClick,
