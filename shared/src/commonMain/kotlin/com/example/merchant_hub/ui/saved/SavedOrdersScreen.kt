@@ -61,6 +61,12 @@ fun SavedOrdersScreen(
     val isSinglePane = navigator.scaffoldDirective.maxHorizontalPartitions == 1
     val isDetailVisibleOnly = isSinglePane && navigator.scaffoldValue[ListDetailPaneScaffoldRole.Detail] == PaneAdaptedValue.Expanded
 
+    LaunchedEffect(isSinglePane) {
+        if (!isSinglePane && navigator.canNavigateBack()) {
+            navigator.navigateBack()
+        }
+    }
+
     LaunchedEffect(isDetailVisibleOnly) {
         onDetailFullScreenChanged(isDetailVisibleOnly)
     }
@@ -99,8 +105,10 @@ fun SavedOrdersScreen(
                         isUk = isUk,
                         onSelectOrder = { order ->
                             viewModel.handleIntent(SavedOrdersIntent.SelectOrder(order.id))
-                            coroutineScope.launch {
-                                navigator.navigateTo(ListDetailPaneScaffoldRole.Detail, order.id)
+                            if (isSinglePane) {
+                                coroutineScope.launch {
+                                    navigator.navigateTo(ListDetailPaneScaffoldRole.Detail, order.id)
+                                }
                             }
                         },
                         onQuickConfirm = { orderId ->

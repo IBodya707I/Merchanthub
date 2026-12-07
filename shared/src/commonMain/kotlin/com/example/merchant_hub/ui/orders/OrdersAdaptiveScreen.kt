@@ -52,6 +52,7 @@ import org.koin.compose.viewmodel.koinViewModel
 @Composable
 fun OrdersAdaptiveScreen(
     initialOrderId: String? = null,
+    onInitialOrderConsumed: () -> Unit = {},
     initialStatusFilter: OrderStatus? = null,
     filterTriggerVersion: Int = 0,
     onNewOrderClick: () -> Unit,
@@ -96,15 +97,21 @@ fun OrdersAdaptiveScreen(
         }
     }
 
+    val isSinglePane = navigator.scaffoldDirective.maxHorizontalPartitions == 1
+    val isDetailVisibleOnly = isSinglePane && navigator.scaffoldValue[ListDetailPaneScaffoldRole.Detail] == PaneAdaptedValue.Expanded
+
     LaunchedEffect(initialOrderId) {
         if (initialOrderId != null) {
             viewModel.handleIntent(OrdersIntent.SelectOrder(initialOrderId))
-            navigator.navigateTo(ListDetailPaneScaffoldRole.Detail, initialOrderId)
+            if (isSinglePane) {
+                navigator.navigateTo(ListDetailPaneScaffoldRole.Detail, initialOrderId)
+            }
+            onInitialOrderConsumed()
         }
     }
 
-    LaunchedEffect(pagingItems.itemCount) {
-        if (selectedOrder == null && pagingItems.itemCount > 0) {
+    LaunchedEffect(pagingItems.itemCount, isSinglePane) {
+        if (!isSinglePane && selectedOrder == null && pagingItems.itemCount > 0) {
             val first = pagingItems[0]
             if (first != null) {
                 viewModel.handleIntent(OrdersIntent.SelectOrder(first.id, first))
@@ -112,8 +119,11 @@ fun OrdersAdaptiveScreen(
         }
     }
 
-    val isSinglePane = navigator.scaffoldDirective.maxHorizontalPartitions == 1
-    val isDetailVisibleOnly = isSinglePane && navigator.scaffoldValue[ListDetailPaneScaffoldRole.Detail] == PaneAdaptedValue.Expanded
+    LaunchedEffect(isSinglePane) {
+        if (!isSinglePane && navigator.canNavigateBack()) {
+            navigator.navigateBack()
+        }
+    }
 
     LaunchedEffect(isDetailVisibleOnly) {
         onDetailFullScreenChanged(isDetailVisibleOnly)
@@ -150,8 +160,10 @@ fun OrdersAdaptiveScreen(
                         onOpenSaved = onOpenSaved,
                         onSelectOrder = { order ->
                             viewModel.handleIntent(OrdersIntent.SelectOrder(order.id, order))
-                            coroutineScope.launch {
-                                navigator.navigateTo(ListDetailPaneScaffoldRole.Detail, order.id)
+                            if (isSinglePane) {
+                                coroutineScope.launch {
+                                    navigator.navigateTo(ListDetailPaneScaffoldRole.Detail, order.id)
+                                }
                             }
                         },
                         onQuickConfirm = { orderId ->
