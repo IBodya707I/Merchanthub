@@ -33,8 +33,18 @@ val appModule = module {
     single { AppSettings() }
     single { createKSafe() }
     single { TokenStorage(get()) }
-    single { HttpClientFactory.create(get()) }
-    single { AuthApiService(get()) }
+    single {
+        HttpClientFactory.create(
+            tokenStorage = get(),
+            onRefreshSession = { get<AuthRepository>().refreshSession().isSuccess }
+        )
+    }
+    single {
+        AuthApiService(
+            httpClient = get(),
+            refreshClient = HttpClientFactory.createRefreshClient()
+        )
+    }
     single { LiveMerchantApiService(get()) }
     single { getRoomDatabase(getDatabaseBuilder()) }
     single { get<MerchantDatabase>().savedOrderDao() }

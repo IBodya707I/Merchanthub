@@ -10,6 +10,7 @@ interface AuthRepository {
         password: String,
         fullName: String
     ): Result<Unit>
+    suspend fun refreshSession(): Result<Unit>
     suspend fun logout()
     fun isAuthenticated(): Boolean
     fun observeAuthState(): StateFlow<Boolean>
