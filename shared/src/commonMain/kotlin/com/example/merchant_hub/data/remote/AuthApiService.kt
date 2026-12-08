@@ -17,7 +17,8 @@ import io.ktor.http.setCookie
 class AuthApiException(message: String) : Exception(message)
 
 class AuthApiService(
-    private val httpClient: HttpClient
+    private val httpClient: HttpClient,
+    private val refreshClient: HttpClient
 ) {
     fun clearCachedTokens() {
         httpClient.authProvider<BearerAuthProvider>()?.clearToken()
@@ -36,8 +37,8 @@ class AuthApiService(
         return parseAuthResponse(response)
     }
 
-    suspend fun refreshToken(refreshToken: String?): AuthResponse {
-        val response = httpClient.post("/auth/refresh-token") {
+    suspend fun refreshToken(refreshToken: String): AuthResponse {
+        val response = refreshClient.post("/auth/refresh-token") {
             setBody(RefreshTokenRequest(refreshToken = refreshToken))
         }
         return parseAuthResponse(response)
